@@ -21,6 +21,7 @@ robolectric = "4.17"
 roborazzi = "1.76.0"
 mavenPublish = "0.37.0"
 binaryCompatibilityValidator = "0.18.1"
+androidBcvBridge = "0.2.0"
 
 [libraries]
 commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
@@ -56,3 +57,5 @@ spotless = { id = "com.diffplug.spotless", version.ref = "spotless" }
 roborazzi = { id = "io.github.takahirom.roborazzi", version.ref = "roborazzi" }
 maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "mavenPublish" }
 binary-compatibility-validator = { id = "org.jetbrains.kotlinx.binary-compatibility-validator", version.ref = "binaryCompatibilityValidator" }
+# BCV 只监听 kotlin-android 插件 ID，AGP 9 内置 Kotlin 下不注册任务；这个桥接插件补上
+android-bcv-bridge = { id = "io.github.tjokinen.android-bcv-bridge", version.ref = "androidBcvBridge" }

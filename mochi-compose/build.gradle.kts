@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.roborazzi)
     alias(libs.plugins.maven.publish)
+    alias(libs.plugins.android.bcv.bridge)
 }
 
 android {

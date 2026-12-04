@@ -4,6 +4,10 @@
 
 - Docs: the README is now English first (Chinese in README.zh-CN.md) with a star history chart; GIF recordings are removed; guides are reworded for developers.
   文档：README 改为英文为主（中文见 README.zh-CN.md），加了 Star 趋势图；去掉 GIF 录屏；指南改成面向开发者的写法。
+- New `MochiScaffold(topBar, bottomBar, overlay, content: (PaddingValues) -> Unit)` in `basic`: Material 3 `Scaffold`-style composable slots, content padding from measured bars, and automatic glass backdrop wiring. `MochiToolbarScaffold` is now a compatibility wrapper around its `overlay` slot.
+  新增 `basic` 包的 `MochiScaffold(topBar, bottomBar, overlay, content: (PaddingValues) -> Unit)`：接近 Material 3 `Scaffold` 的 composable 槽，正文内边距由实测栏高得出，并自动接好玻璃背景来源。`MochiToolbarScaffold` 改为它 `overlay` 槽的兼容入口。
+- The title scaffolds are merged into `MochiTitleScaffold(largeTitle = …)` and `MochiLazyTitleScaffold(largeTitle = …)`, with an optional `bottomBar` that the body clears automatically. `MochiLargeTitleScaffold`, `MochiCompactTitleScaffold`, `MochiLazyLargeTitleScaffold` and `MochiLazyCompactTitleScaffold` keep their signatures and behavior.
+  标题骨架合并为 `MochiTitleScaffold(largeTitle = …)` 和 `MochiLazyTitleScaffold(largeTitle = …)`，新增可选 `bottomBar`，正文自动让出高度。`MochiLargeTitleScaffold`、`MochiCompactTitleScaffold`、`MochiLazyLargeTitleScaffold`、`MochiLazyCompactTitleScaffold` 的签名和行为保持不变。
 
 ## 0.3.0 — 2026-11-18
 
