@@ -102,7 +102,9 @@ public object MochiTabScaffoldDefaults {
 }
 
 /**
- * 根页的标签页骨架（iOS 的 UITabBarController）：底部浮起的 [MochiTabBar] + 每个标签一页。接好了标签页的那些惯例：
+ * 根页的标签页骨架（iOS 的 UITabBarController）：底部浮起的 [MochiTabBar] + 每个标签一页。
+ * 标签页各自要保存位置、切换转场和再点回顶，所以保留为专用骨架，不并入通用 [ui.feice.mochi.basic.MochiScaffold]。
+ * 接好了标签页的那些惯例：
  * - 各标签的页面状态和滚动位置各自保留（切走再切回来还在原处）；切换用同层级的景深过渡，也可以左右滑跟手切换
  * - 再点一次当前标签：平滑回到顶部（页面用 Mochi 的标题骨架时自动接好；自己写的滚动页用 [MochiTabReselectHandler]）
  * - 正文底部自动让出标签栏的高度（[LocalMochiBottomBarInset]），不用在列表末尾手写补白

@@ -50,7 +50,7 @@ import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListStatusChip
 import ui.feice.mochi.navigation.MochiBackButton
-import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
+import ui.feice.mochi.navigation.MochiLazyTitleScaffold
 import ui.feice.mochi.navigation.MochiNavHost
 import ui.feice.mochi.navigation.MochiNavKey
 import ui.feice.mochi.navigation.mochiNavSource
@@ -105,7 +105,7 @@ fun MochiAppStarter(modifier: Modifier = Modifier) {
                 entryProvider = entryProvider {
                     val back: @Composable () -> Unit = { MochiBackButton(history = ::starterTitle) }
                     entry<StarterHome> {
-                        MochiLazyLargeTitleScaffold(title = "首页") {
+                        MochiLazyTitleScaffold(title = "首页") {
                             item {
                                 MochiListCard(
                                     modifier = Modifier.mochiNavSource(
@@ -126,7 +126,7 @@ fun MochiAppStarter(modifier: Modifier = Modifier) {
                     }
 
                     entry<StarterList> {
-                        MochiLazyLargeTitleScaffold(
+                        MochiLazyTitleScaffold(
                             title = "列表",
                             navigationIcon = back,
                             actions = {
@@ -180,7 +180,7 @@ fun MochiAppStarter(modifier: Modifier = Modifier) {
                     }
 
                     entry<StarterDetail> {
-                        MochiLazyLargeTitleScaffold(
+                        MochiLazyTitleScaffold(
                             title = "详情",
                             navigationIcon = back,
                             actions = {

@@ -2,9 +2,26 @@
 
 ## Default title policy
 
-- The criterion is an outside-card section heading, such as Theme's Color settings or Theme palette. When these headings organize the page, use `MochiCompactTitleScaffold` (or `MochiTitleBar` with an existing scroller) for a compact-only bar and remove a separate body large title and empty space. Keep the section headings themselves.
+- The criterion is an outside-card section heading, such as Theme's Color settings or Theme palette. When these headings organize the page, use `MochiTitleScaffold(largeTitle = false)` (`MochiCompactTitleScaffold` is the compatible alias; or `MochiTitleBar` with an existing scroller) for a compact-only bar and remove a separate body large title and empty space. Keep the section headings themselves.
 - Without such section headings, the body large title may remain. Descriptive text and card presence are not the criterion; introduction headings inside cards are not standalone headings to remove.
 - Components/Effects/Navigation retain their original initially expanded title and counts, now with scroll-driven collapse. Keep title item 0 and use `rememberLazyGridState()` to start at the top. Upward scrolling hands off to the compact bar; scrolling back expands the title. Preserve per-tab state; reselect returns to the expanded top. Do not force initial collapse or add blank scroll space for it.
+
+## MochiTitleScaffold / MochiLazyTitleScaffold (unified entry)
+
+Large-title and compact-title pages are one family: `largeTitle = true` matches `MochiLargeTitleScaffold`, `false` matches `MochiCompactTitleScaffold`; `MochiLazyTitleScaffold` is the same with a `LazyListScope` body. All old names remain and behave as before.
+
+The unified entry adds a `bottomBar` slot: a bottom toolbar floats over the body, and the body automatically clears its full height (navigation bar included), or the tab bar when larger. Do not add a trailing spacer.
+
+```kotlin
+MochiTitleScaffold(
+    title = "Inbox",
+    largeTitle = true,
+    navigationIcon = { MochiBackButton() },
+    bottomBar = { MochiFloatingToolbar { … } },
+) {
+    MochiListSection { … }
+}
+```
 
 ## MochiTitleBar
 
@@ -22,7 +39,7 @@ MochiTitleBar(
 
 ## MochiCompactTitleScaffold
 
-The default page scaffold for bodies organized by outside-card section headings (`navigation` package). It always shows the compact bar and creates no body large title, title placeholder or title snap. Parameters match `MochiLargeTitleScaffold`: `title` / `subtitle` appear only in the bar, `searchBar` starts the body, and `onRefresh` retains the same pull-to-refresh implementation. It preserves library Overscroll, default fling, keyboard dismissal on drag, scroll-edge fade, system insets and shared-toolbar registration.
+The default page scaffold for bodies organized by outside-card section headings (`navigation` package). Compatibility entry, equivalent to `MochiTitleScaffold(largeTitle = false, …)`; new code may use the unified entry. It always shows the compact bar and creates no body large title, title placeholder or title snap. Parameters match `MochiLargeTitleScaffold`: `title` / `subtitle` appear only in the bar, `searchBar` starts the body, and `onRefresh` retains the same pull-to-refresh implementation. It preserves library Overscroll, default fling, keyboard dismissal on drag, scroll-edge fade, system insets and shared-toolbar registration.
 
 ```kotlin
 MochiCompactTitleScaffold(
@@ -43,7 +60,7 @@ Demo mapping: [navigation/search](../../example/src/main/java/ui/feice/mochi/dem
 
 ## MochiLargeTitleScaffold
 
-The iOS large-title page (`navigation` package).
+The iOS large-title page (`navigation` package). Compatibility entry, equivalent to `MochiTitleScaffold(largeTitle = true, …)`; use the unified entry's `bottomBar` when the page has a bottom toolbar.
 
 - The large title scrolls with the content; once most of it is under the top bar, a small title fades in at the center of the bar.
 - The bar's background appears only once content scrolls under it (tracked exactly over the first 8dp of scrolling) and stays transparent otherwise.
@@ -76,7 +93,7 @@ For push pages, register actions with stable `navId` values, stable icon `conten
 
 ## Lazy variants
 
-`MochiLazyLargeTitleScaffold` / `MochiLazyCompactTitleScaffold` take the same parameters as the two above, with `listState: LazyListState` instead of `scrollState` and a `LazyListScope` body. The large title and search bar are item 0; the bar, title handoff, snapping, overscroll scaling, pull to refresh and drag-to-dismiss keyboard behave the same. Use them for long pages that do not fit on one screen; see the [design principles](../guide/design-principles.md#10-long-pages-use-lazy-lists).
+`MochiLazyLargeTitleScaffold` / `MochiLazyCompactTitleScaffold` are compatibility entries, equivalent to `MochiLazyTitleScaffold(largeTitle = true / false, …)`. They take the same parameters as the two above, with `listState: LazyListState` instead of `scrollState` and a `LazyListScope` body. The large title and search bar are item 0; the bar, title handoff, snapping, overscroll scaling, pull to refresh and drag-to-dismiss keyboard behave the same. Use them for long pages that do not fit on one screen; see the [design principles](../guide/design-principles.md#10-long-pages-use-lazy-lists).
 
 ```kotlin
 MochiLazyCompactTitleScaffold(title = "Settings") {

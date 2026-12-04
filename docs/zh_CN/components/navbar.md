@@ -2,9 +2,26 @@
 
 ## 默认标题规则
 
-- 判断依据是「配色」「主题色板」这种卡片外的分组小标题。页面已有这类标题组织内容时，使用 `MochiCompactTitleScaffold`（自带滚动时用 `MochiTitleBar`），只保留折叠态顶栏，移除正文独立大标题及其空占位；分组小标题本身保留。主题页就是此类。
+- 判断依据是「配色」「主题色板」这种卡片外的分组小标题。页面已有这类标题组织内容时，使用 `MochiTitleScaffold(largeTitle = false)`（旧名 `MochiCompactTitleScaffold`；自带滚动时用 `MochiTitleBar`），只保留折叠态顶栏，移除正文独立大标题及其空占位；分组小标题本身保留。主题页就是此类。
 - 没有这类分组小标题时，可以保留正文大标题。不是按有无说明文字、有无卡片来判断，也不把卡片内部的介绍标题当成要删除的独立大标题。
 - 「组件 / 效果 / 导航」恢复原先初始展开的大标题及数量信息，并接入滚动折叠：大标题保留为网格第 0 项，`rememberLazyGridState()` 从顶部开始，向上滚动后小标题进入顶栏，向下滚回可展开。各标签独立保存滚动位置，再点当前标签回到顶部展开。标题交接跟随实际滚动进度，不强制初始折叠或额外补空白。
+
+## MochiTitleScaffold / MochiLazyTitleScaffold（统一入口）
+
+大标题页和紧凑标题页合并成一组：`largeTitle = true` 等价于 `MochiLargeTitleScaffold`，`false` 等价于 `MochiCompactTitleScaffold`；`MochiLazyTitleScaffold` 同理，只是正文换成 `LazyListScope`。旧名全部保留并原样工作。
+
+统一入口新增 `bottomBar` 槽：底部工具栏浮在正文上，正文底部自动让出它的整块高度（含导航栏），放在标签页里时和标签栏取较大的那个，不用在列表末尾手写补白。
+
+```kotlin
+MochiTitleScaffold(
+    title = "收件箱",
+    largeTitle = true,
+    navigationIcon = { MochiBackButton() },
+    bottomBar = { MochiFloatingToolbar { … } },
+) {
+    MochiListSection { … }
+}
+```
 
 ## MochiTitleBar
 
@@ -22,7 +39,7 @@ MochiTitleBar(
 
 ## MochiCompactTitleScaffold
 
-正文已有卡片外分组小标题时的默认页面骨架（`navigation` 包）。始终显示紧凑顶栏，不生成独立大标题、标题占位或标题吸附。参数与 `MochiLargeTitleScaffold` 相同：`title` / `subtitle` 仅显示在顶栏，`searchBar` 放在正文最上方，`onRefresh` 仍使用同一套下拉刷新。保留库的 Overscroll、默认惯性、拖动收键盘、滚动边缘渐隐、系统安全区和共享顶栏登记。
+正文已有卡片外分组小标题时的默认页面骨架（`navigation` 包）。兼容入口，等价于 `MochiTitleScaffold(largeTitle = false, …)`；新代码也可以用统一入口。始终显示紧凑顶栏，不生成独立大标题、标题占位或标题吸附。参数与 `MochiLargeTitleScaffold` 相同：`title` / `subtitle` 仅显示在顶栏，`searchBar` 放在正文最上方，`onRefresh` 仍使用同一套下拉刷新。保留库的 Overscroll、默认惯性、拖动收键盘、滚动边缘渐隐、系统安全区和共享顶栏登记。
 
 ```kotlin
 MochiCompactTitleScaffold(
@@ -43,7 +60,7 @@ MochiCompactTitleScaffold(
 
 ## MochiLargeTitleScaffold
 
-iOS 的大标题页面（`navigation` 包）。
+iOS 的大标题页面（`navigation` 包）。兼容入口，等价于 `MochiTitleScaffold(largeTitle = true, …)`；需要底部工具栏时用统一入口的 `bottomBar`。
 
 - 大标题跟着内容滚动；有一大半钻到顶栏下面时，顶栏中间的小标题淡入。
 - 顶栏的底色只在内容滚到它下面时出现（滚动 0 → 8dp 精确跟随），平时透明。
@@ -76,7 +93,7 @@ MochiLargeTitleScaffold(
 
 ## 懒加载版本
 
-`MochiLazyLargeTitleScaffold` / `MochiLazyCompactTitleScaffold`：参数和上面两个一样，`scrollState` 换成 `listState: LazyListState`，正文是 `LazyListScope`。大标题和搜索栏是列表的第 0 项，顶栏、大标题交接、吸附、越界放大、下拉刷新、拖动收键盘都一样。长页面（一屏放不下）用它，见[设计规范](../guide/design-principles.md#十长页面用懒加载列表)。
+`MochiLazyLargeTitleScaffold` / `MochiLazyCompactTitleScaffold`：兼容入口，等价于 `MochiLazyTitleScaffold(largeTitle = true / false, …)`。参数和上面两个一样，`scrollState` 换成 `listState: LazyListState`，正文是 `LazyListScope`。大标题和搜索栏是列表的第 0 项，顶栏、大标题交接、吸附、越界放大、下拉刷新、拖动收键盘都一样。长页面（一屏放不下）用它，见[设计规范](../guide/design-principles.md#十长页面用懒加载列表)。
 
 ```kotlin
 MochiLazyCompactTitleScaffold(title = "设置") {

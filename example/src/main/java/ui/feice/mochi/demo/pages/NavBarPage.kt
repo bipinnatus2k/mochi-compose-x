@@ -27,7 +27,7 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.list.MochiListSectionFooter
 import ui.feice.mochi.navigation.MochiBackButton
-import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
+import ui.feice.mochi.navigation.MochiLazyTitleScaffold
 import ui.feice.mochi.theme.MochiTheme
 
 /** 导航栏与搜索：紧凑顶栏 + 搜索栏。搜索时隐藏分组标题，但不切换大标题骨架。 */
@@ -38,9 +38,10 @@ fun NavBarPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
     var editing by rememberSaveable { mutableStateOf(false) }
     val shown = Settings.filter { query.isBlank() || it.first.contains(query.trim(), ignoreCase = true) }
 
-    MochiLazyCompactTitleScaffold(
+    MochiLazyTitleScaffold(
         title = entry.title,
         modifier = modifier,
+        largeTitle = false,
         subtitle = if (query.isBlank()) "${shown.size} 项设置" else "找到 ${shown.size} 项",
         navigationIcon = { MochiBackButton() },
         actions = {

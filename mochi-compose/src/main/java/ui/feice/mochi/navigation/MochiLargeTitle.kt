@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.ScrollScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -106,6 +107,9 @@ import ui.feice.mochi.utils.smoothstep
  * 顶栏里放 [MochiBackButton]、[ui.feice.mochi.basic.MochiBarButton]、[ui.feice.mochi.basic.MochiBarIconButton]：
  * 都是 44dp 高、同一种底色，左右离屏幕边 16dp（和下面卡片的外边对齐）。侧推页操作配置稳定 navId，图标配置稳定 contentKey；返回按钮自动登记共享。
  *
+ * 兼容入口，等价于 `MochiTitleScaffold(largeTitle = true, …)`；新代码可直接用 [MochiTitleScaffold]，
+ * 需要底部工具栏时传它的 `bottomBar`。
+ *
  * @param subtitle 副标题（iOS 26 的 navigation subtitle）：大标题下面一行灰字，收起后顶栏小标题下面也有一行小字；
  *   内容变了模糊替换
  * @param navigationIcon 左上角（返回按钮）
@@ -127,11 +131,11 @@ public fun MochiLargeTitleScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     MochiTitleScaffold(
-        largeTitle = true,
         title = title,
         modifier = modifier,
         subtitle = subtitle,
-        scroll = rememberTitleScroll(scrollState),
+        largeTitle = true,
+        scrollState = scrollState,
         navigationIcon = navigationIcon,
         actions = actions,
         searchBar = searchBar,
@@ -139,15 +143,15 @@ public fun MochiLargeTitleScaffold(
         barHeight = barHeight,
         contentSpacing = contentSpacing,
         onRefresh = onRefresh,
-        body = columnBody(scrollState, content),
+        content = content,
     )
 }
 
 /**
  * 带滚动内容的固定紧凑标题页：正文有卡片外分组小标题时的默认骨架。
- * 复用 [MochiLargeTitleScaffold] 的搜索、下拉刷新、越界回弹、键盘收起和安全区处理，
- * 不生成正文大标题、标题占位或大标题吸附。不要再包一层竖向滚动容器。
- * 自带 LazyList/Grid 等滚动容器的页面使用 [MochiTitleBar]。
+ * 兼容入口，等价于 `MochiTitleScaffold(largeTitle = false, …)`；搜索、下拉刷新、越界回弹、
+ * 键盘收起和安全区处理都相同，不生成正文大标题、标题占位或大标题吸附。
+ * 不要再包一层竖向滚动容器；自带 LazyList/Grid 等滚动容器的页面使用 [MochiTitleBar]。
  *
  * [navigationIcon]、[actions] 中的库顶栏按钮仍参与共享；侧推操作配置稳定 navId，图标配置 contentKey。
  * [subtitle] 仅显示在紧凑顶栏内；[onRefresh] 为 null 时不启用下拉刷新。
@@ -168,11 +172,11 @@ public fun MochiCompactTitleScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     MochiTitleScaffold(
-        largeTitle = false,
         title = title,
         modifier = modifier,
         subtitle = subtitle,
-        scroll = rememberTitleScroll(scrollState),
+        largeTitle = false,
+        scrollState = scrollState,
         navigationIcon = navigationIcon,
         actions = actions,
         searchBar = searchBar,
@@ -180,12 +184,13 @@ public fun MochiCompactTitleScaffold(
         barHeight = barHeight,
         contentSpacing = contentSpacing,
         onRefresh = onRefresh,
-        body = columnBody(scrollState, content),
+        content = content,
     )
 }
 
 /**
- * [MochiLargeTitleScaffold] 的懒加载版本：正文是 `LazyColumn`，只有屏幕附近的项在界面树里。
+ * [MochiLargeTitleScaffold] 的懒加载版本，兼容入口，等价于
+ * `MochiLazyTitleScaffold(largeTitle = true, …)`。正文是 `LazyColumn`，只有屏幕附近的项在界面树里。
  * 长页面（分组多、一屏放不下）用它，见设计规范「长页面用懒加载列表」。大标题和搜索栏是列表的第 0 项，
  * 顶栏、大标题交接、吸附、越界放大、下拉刷新、拖动收键盘和 [MochiLargeTitleScaffold] 一样。
  * [content] 里每个分组放一项（`item { MochiListSection(…) }`）；项里的状态用 `rememberSaveable`，滑出屏幕再回来不丢
@@ -205,12 +210,12 @@ public fun MochiLazyLargeTitleScaffold(
     onRefresh: (suspend () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    MochiTitleScaffold(
-        largeTitle = true,
+    MochiLazyTitleScaffold(
         title = title,
         modifier = modifier,
         subtitle = subtitle,
-        scroll = rememberTitleScroll(listState),
+        largeTitle = true,
+        listState = listState,
         navigationIcon = navigationIcon,
         actions = actions,
         searchBar = searchBar,
@@ -218,11 +223,11 @@ public fun MochiLazyLargeTitleScaffold(
         barHeight = barHeight,
         contentSpacing = contentSpacing,
         onRefresh = onRefresh,
-        body = lazyBody(listState, content),
+        content = content,
     )
 }
 
-/** [MochiCompactTitleScaffold] 的懒加载版本，用法同 [MochiLazyLargeTitleScaffold] */
+/** [MochiCompactTitleScaffold] 的懒加载版本；兼容入口，等价于 `MochiLazyTitleScaffold(largeTitle = false, …)` */
 @Composable
 public fun MochiLazyCompactTitleScaffold(
     title: String,
@@ -238,12 +243,12 @@ public fun MochiLazyCompactTitleScaffold(
     onRefresh: (suspend () -> Unit)? = null,
     content: LazyListScope.() -> Unit,
 ) {
-    MochiTitleScaffold(
-        largeTitle = false,
+    MochiLazyTitleScaffold(
         title = title,
         modifier = modifier,
         subtitle = subtitle,
-        scroll = rememberTitleScroll(listState),
+        largeTitle = false,
+        listState = listState,
         navigationIcon = navigationIcon,
         actions = actions,
         searchBar = searchBar,
@@ -251,12 +256,12 @@ public fun MochiLazyCompactTitleScaffold(
         barHeight = barHeight,
         contentSpacing = contentSpacing,
         onRefresh = onRefresh,
-        body = lazyBody(listState, content),
+        content = content,
     )
 }
 
 /** 标题骨架读滚动位置：[value] 是滚过的距离（px），懒加载列表滚过第 0 项（标题区）以后按很远算 */
-private class TitleScroll(
+internal class TitleScroll(
     val key: Any,
     val list: LazyListState?,
     val value: () -> Float,
@@ -265,12 +270,12 @@ private class TitleScroll(
 )
 
 @Composable
-private fun rememberTitleScroll(state: ScrollState): TitleScroll = remember(state) {
+internal fun rememberTitleScroll(state: ScrollState): TitleScroll = remember(state) {
     TitleScroll(state, null, { state.value.toFloat() }, { state.isScrollInProgress }, { state.animateScrollTo(it) })
 }
 
 @Composable
-private fun rememberTitleScroll(state: LazyListState): TitleScroll = remember(state) {
+internal fun rememberTitleScroll(state: LazyListState): TitleScroll = remember(state) {
     TitleScroll(
         state,
         state,
@@ -281,7 +286,7 @@ private fun rememberTitleScroll(state: LazyListState): TitleScroll = remember(st
 }
 
 /** 正文容器拿到的东西：容器自己的修饰（铺满 + 顶栏下的模糊）、越界效果、紧凑页的刷新留白、顶部留白、分组间距、标题区（没有时 null） */
-private class TitleBodyParams(
+internal class TitleBodyParams(
     val modifier: Modifier,
     val overscroll: MochiOverscrollEffect,
     val fling: FlingBehavior,
@@ -292,9 +297,9 @@ private class TitleBodyParams(
     val header: (@Composable () -> Unit)?,
 )
 
-private typealias TitleBody = @Composable (TitleBodyParams) -> Unit
+internal typealias TitleBody = @Composable (TitleBodyParams) -> Unit
 
-private fun columnBody(state: ScrollState, content: @Composable ColumnScope.() -> Unit): TitleBody = { b ->
+internal fun columnBody(state: ScrollState, content: @Composable ColumnScope.() -> Unit): TitleBody = { b ->
     // 内容不满一屏时也要能拉（iOS 的 alwaysBounceVertical）：Compose 只在能滚时才把拖动交给越界效果，
     // 所以内容至少比视口高 1px，下拉刷新、回弹在短页面上照常工作
     var viewport by remember { mutableIntStateOf(0) }
@@ -318,7 +323,7 @@ private fun columnBody(state: ScrollState, content: @Composable ColumnScope.() -
     }
 }
 
-private fun lazyBody(state: LazyListState, content: LazyListScope.() -> Unit): TitleBody = { b ->
+internal fun lazyBody(state: LazyListState, content: LazyListScope.() -> Unit): TitleBody = { b ->
     val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottom = MochiTabScaffoldDefaults.contentBottomPadding()
     // mochiListSection 的各行要跨过项间距连成一张卡片
@@ -372,7 +377,7 @@ private const val TitleHeaderKey = "mochi-title-header"
 private const val BounceFillKey = "mochi-bounce-fill"
 
 @Composable
-private fun MochiTitleScaffold(
+internal fun MochiTitleScaffoldLayout(
     title: String,
     largeTitle: Boolean,
     subtitle: String?,
@@ -380,6 +385,7 @@ private fun MochiTitleScaffold(
     navigationIcon: (@Composable () -> Unit)?,
     actions: (@Composable RowScope.() -> Unit)?,
     searchBar: (@Composable () -> Unit)?,
+    bottomBar: (@Composable BoxScope.() -> Unit)?,
     background: Color,
     barHeight: Dp,
     contentSpacing: Dp,
@@ -391,6 +397,10 @@ private fun MochiTitleScaffold(
     val overscroll = rememberMochiOverscrollEffect()
     var headerPx by remember { mutableIntStateOf(0) }
     var titlePx by remember { mutableIntStateOf(0) }
+    // 页面自己的底栏和外面（标签脚手架）的底栏取较大的那个，正文一次让出足够的高度
+    var bottomPx by remember { mutableIntStateOf(0) }
+    val outerBottomInset = LocalMochiBottomBarInset.current
+    val bottomInset = maxOf(outerBottomInset, with(density) { bottomPx.toDp() })
     // 大标题还露着多少：往上滚进顶栏下面时从 1 降到 0（绘制阶段读，不重组）
     val titleVisible = {
         val t = titlePx.toFloat()
@@ -515,6 +525,8 @@ private fun MochiTitleScaffold(
             LocalGlassSources provides LocalGlassSources.current.let {
                 it.copy(page = barBackdrop ?: it.page, bar = bodySource)
             },
+            // 页面自己的底栏和标签栏都从正文底部让出空间
+            LocalMochiBottomBarInset provides bottomInset,
         ) {
             body(
                 TitleBodyParams(
@@ -544,6 +556,24 @@ private fun MochiTitleScaffold(
                     .statusBarsPadding()
                     .padding(top = barHeight),
             )
+        }
+
+        if (bottomBar != null) {
+            // 底栏里的玻璃取样正文；和标题栏一样不再叠加外面的栏来源，避免取到自己
+            val sources = LocalGlassSources.current
+            CompositionLocalProvider(
+                LocalMochiBackdrop provides (barBackdrop ?: LocalMochiBackdrop.current),
+                LocalGlassSources provides if (barBackdrop != null) sources.copy(bar = null) else sources,
+            ) {
+                Box(
+                    Modifier
+                        .align(Alignment.BottomCenter)
+                        // 量的是含留白的整块高度，正文底部按它留够
+                        .onSizeChanged { bottomPx = it.height },
+                ) {
+                    bottomBar()
+                }
+            }
         }
 
         // 顶栏
