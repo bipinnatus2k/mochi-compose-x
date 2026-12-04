@@ -630,6 +630,7 @@ public fun MochiSheetContent(
 
 /**
  * 面板脚手架（iOS 27 的面板）：[header]（一般是 [MochiSheetHeader]）固定浮在正文上面，正文从它下面滚过去。
+ * 面板的头部是跟着面板圆角、滚动模糊和拖拽状态走的专用结构，不并入通用 [MochiScaffold]；页面级的栏槽用那个。
  * 停在顶部时和「头部 + [MochiSheetContent]」看起来一样；正文滚进头部下面后，头部整块区域是均匀模糊 + 半透明的面板底色，
  * 到下沿截断、一条细线（和页面顶栏同一套，见 [ui.feice.mochi.navigation.mochiScrollEdgeFade]）。
  *

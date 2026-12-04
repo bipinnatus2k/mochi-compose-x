@@ -1,5 +1,24 @@
 # Toolbars and hold to confirm
 
+## MochiScaffold
+
+A general page scaffold with Material 3 `Scaffold`-style slots: top bar, bottom bar, overlay and content are composables. It owns the page background, glass bar backdrop, bottom-bar inset for the body and the glass sampling environment for bars.
+
+```kotlin
+MochiScaffold(
+    topBar = { MochiTitleBar("Inbox", navigationIcon = { MochiBackButton() }) },
+    bottomBar = { MochiFloatingToolbar { … } },
+) { padding ->
+    // padding already includes the top and bottom bars; ignore it to draw underneath
+    LazyColumn(contentPadding = padding) { … }
+}
+```
+
+- `topBar` is pinned to the top and `bottomBar` to the bottom; both are measured before placement, and content receives their heights as `PaddingValues`. Content still fills from (0, 0) and the bottom bar floats above it.
+- The `bottomBar` height is also published as `LocalMochiBottomBarInset`, so nested title scaffolds and tab bars clear it without a hand-written spacer.
+- `overlay` fills the scaffold above everything and takes `BoxScope`, for keyboard toolbars or floating buttons. `MochiToolbarScaffold` remains a compatibility wrapper for this slot.
+- With bar glass enabled, content is recorded as the backdrop for controls in the bars; bars are siblings, so they never sample themselves. Title scaffolds already wire this for their own top bar; do not wrap them in `MochiScaffold`.
+
 ## Bottom toolbar
 
 ```kotlin

@@ -9,9 +9,9 @@
 | 场景 | 必用能力与接入方式 | 常见漏项 |
 |---|---|---|
 | 应用根部 | `MochiTheme` 提供主题（配色、控件配色、材质都在根部给一次，见下面「主题接入」；最外层主题自动让状态栏、导航栏图标跟着明暗走）；`ProvideMochiOverscroll` 包住滚动内容；`rememberNavBackStack` + `MochiNavHost` 管理 Mochi 页面栈（Navigation 3，key 类型安全） | 只替换按钮，其他页面仍用默认 Material 外观；导航容器不在主题里 |
-| 大标题、搜索、下拉刷新 | `MochiLargeTitleScaffold`、`MochiSearchBar`；按业务提供挂起的 `onRefresh` | 自画顶栏遗漏折叠标题、边缘效果或刷新；重复包一层竖向滚动 |
-| 正文有卡片外分组小标题 | 如「配色」「主题色板」，默认用 `MochiCompactTitleScaffold`（已有滚动容器用 `MochiTitleBar`），移除独立大标题与空占位，保留分组小标题；仅独立顶栏需正文预留状态栏 + 顶栏高度；介绍卡片内标题保留 | 按说明文字或卡片有无判断；误删分组标题；重复安全区 |
-| 长页面（一屏放不下） | `MochiLazyLargeTitleScaffold` / `MochiLazyCompactTitleScaffold` 或 `LazyColumn` + `MochiTitleBar`，每个分组一项，行很多的分组用 `mochiListSection`（每行一项、看起来仍是一张卡片），项内可改状态用 `rememberSaveable`；页面里嵌的滚动区域挂 `mochiContainedScroll` | 长页面用 `Column` + `verticalScroll`，滚动卡在主线程；整页塞进一项；一行套一张卡片；项里状态用 `remember`，滑回来丢了 |
+| 大标题、搜索、下拉刷新 | `MochiTitleScaffold(largeTitle = true)`、`MochiSearchBar`；按业务提供挂起的 `onRefresh`。旧名 `MochiLargeTitleScaffold` 保留可用 | 自画顶栏遗漏折叠标题、边缘效果或刷新；重复包一层竖向滚动 |
+| 正文有卡片外分组小标题 | 如「配色」「主题色板」，默认用 `MochiTitleScaffold(largeTitle = false)`（旧名 `MochiCompactTitleScaffold`；已有滚动容器用 `MochiTitleBar`），移除独立大标题与空占位，保留分组小标题；仅独立顶栏需正文预留状态栏 + 顶栏高度；介绍卡片内标题保留 | 按说明文字或卡片有无判断；误删分组标题；重复安全区 |
+| 长页面（一屏放不下） | `MochiLazyTitleScaffold(largeTitle = true/false)`（旧名 `MochiLazyLargeTitleScaffold` / `MochiLazyCompactTitleScaffold`）或 `LazyColumn` + `MochiTitleBar`，每个分组一项，行很多的分组用 `mochiListSection`（每行一项、看起来仍是一张卡片），项内可改状态用 `rememberSaveable`；页面里嵌的滚动区域挂 `mochiContainedScroll` | 长页面用 `Column` + `verticalScroll`，滚动卡在主线程；整页塞进一项；一行套一张卡片；项里状态用 `remember`，滑回来丢了 |
 | 无上述分组小标题的目录首页 | 保留大标题，初始展开，上滑折叠到顶栏，回到顶部展开；各标签独立保存位置 | 强制初始折叠；删除大标题；额外补空白 |
 | 普通列表到详情的侧推 | `stack.add(key)`，两页使用库的顶栏控件并登记稳定 `navId` | 按钮看起来像 Mochi，但跟页面一起滑走 |
 | 卡片打开整页 | 整张来源卡片标 `mochiNavSource`，key 带上相同来源（`mochiSource`）再 `stack.add(key)` | 所有页面都带 `from`；继续使用废弃的 `mochiSharedElement` |
@@ -65,7 +65,7 @@ fun AppTheme(style: AppStyle, dark: Boolean, glass: Boolean, blur: Boolean, cont
 
 - 只用一种外观时直接用现成的入口：`MochiTheme(controller)`、`MochiNothingTheme(materials = …)`、`MochiIosTheme(glass = …, blur = …)`。
 - 组件颜色从主题来：标签栏的选中色、开关颜色、列表分隔线不要按外观手传 `colors`；外观差异写进 `MochiControlPalette`，所有用到它的组件一起变。
-- 玻璃、模糊交给 `materials`：材质只管浮在内容上的栏、菜单、面板、弹窗和栏里的控件，不改正文内容（正文按钮看样式，见上表）。`MochiTabBar`、`MochiTabScaffold`、`MochiTitleBar`、标题骨架、`MochiGlassCapsule` 自己读，页面里不判断开关。玻璃要背景来源，`MochiTabScaffold` 已经接好；自己摆的栏按 [iOS 外观与玻璃材质](ios-theme.md) 接 `mochiBackdropSource`。
+- 玻璃、模糊交给 `materials`：材质只管浮在内容上的栏、菜单、面板、弹窗和栏里的控件，不改正文内容（正文按钮看样式，见上表）。`MochiTabBar`、`MochiTabScaffold`、`MochiScaffold`、`MochiTitleBar`、标题骨架、`MochiGlassCapsule` 自己读，页面里不判断开关。玻璃要背景来源，`MochiTabScaffold` 已经接好；自己摆的栏按 [iOS 外观与玻璃材质](ios-theme.md) 接 `mochiBackdropSource`。
 - 玻璃更耗电、更占 GPU：让用户自己打开，打开前用带警告图标的 `MochiDialog` 说明代价（普通点按确认即可），关掉立即生效。
 - 整套换装（换外观、换明暗、开关材质）用 [主题揭开](effects.md#主题揭开) 的原位模糊过渡，不要瞬切。
 

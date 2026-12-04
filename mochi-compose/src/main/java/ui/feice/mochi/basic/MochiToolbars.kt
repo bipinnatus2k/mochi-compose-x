@@ -5,7 +5,6 @@ package ui.feice.mochi.basic
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
@@ -22,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,10 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ui.feice.mochi.basic.parts.MochiGlyphs
-import ui.feice.mochi.effect.glass.LocalGlassSources
-import ui.feice.mochi.effect.glass.LocalMochiBackdrop
-import ui.feice.mochi.effect.glass.mochiBackdropSource
-import ui.feice.mochi.effect.glass.rememberMochiBarBackdrop
 import ui.feice.mochi.effect.mask.MochiSmoothGradient
 import ui.feice.mochi.navigation.mochiNavOccluder
 import ui.feice.mochi.theme.MochiDefaults
@@ -142,17 +135,22 @@ public fun MochiKeyboardToolbar(
 }
 
 /**
- * 工具栏脚手架：把 [content] 录成玻璃的背景来源，[toolbar] 浮在上面（自己用 `Modifier.align(...)` 摆位置）。
+ * 工具栏脚手架（兼容入口）：把 [content] 录成玻璃的背景来源，[toolbar] 浮在最上层
+ * （自己用 `Modifier.align(...)` 摆位置）。等价于
+ * `MochiScaffold(overlay = toolbar) { content() }`；新代码直接用 [MochiScaffold]，
+ * 需要底栏让位时把工具栏传给它的 `bottomBar`，而不是这里。
+ *
  * 工具栏里的 [MochiBarIconButton] / [MochiBarButton] / [MochiBarGroup] / [MochiSearchBar] 在主题有控件玻璃时
  * 都按液态玻璃画，取样的就是下面这块内容；主题关了玻璃时什么都不多录，按钮画纯色。
  *
- * 标题脚手架（MochiLargeTitleScaffold 等）自己的顶栏已经接好玻璃；页面底部要放工具栏时把整页包在这里面：
+ * ```
+ * MochiScaffold(
+ *     bottomBar = { MochiFloatingToolbar { … } },
+ * ) { padding -> MochiLazyTitleScaffold(…) { … } }
+ * ```
  *
- * ```
- * MochiToolbarScaffold(
- *     toolbar = { MochiFloatingToolbar(Modifier.align(Alignment.BottomCenter)) { … } },
- * ) { MochiLazyLargeTitleScaffold(…) { … } }
- * ```
+ * 旧的 `MochiToolbarScaffold(toolbar = { MochiFloatingToolbar(Modifier.align(Alignment.BottomCenter)) { … } })`
+ * 继续原样工作。
  *
  * @param background 内容底下的页面底色，玻璃取样时垫在最底下
  */
@@ -163,16 +161,11 @@ public fun MochiToolbarScaffold(
     background: Color = MochiDefaults.groupedBackground(),
     content: @Composable () -> Unit,
 ) {
-    val backdrop = rememberMochiBarBackdrop(background)
-    Box(modifier.fillMaxSize().background(background)) {
-        Box(Modifier.fillMaxSize().mochiBackdropSource(backdrop)) { content() }
-        val sources = LocalGlassSources.current
-        CompositionLocalProvider(
-            LocalMochiBackdrop provides (backdrop ?: LocalMochiBackdrop.current),
-            // 栏里的玻璃取样这份内容，不取外面传进来的栏来源
-            LocalGlassSources provides if (backdrop != null) sources.copy(bar = null) else sources,
-        ) { toolbar() }
-    }
+    MochiScaffold(
+        modifier = modifier,
+        overlay = toolbar,
+        background = background,
+    ) { content() }
 }
 
 /**

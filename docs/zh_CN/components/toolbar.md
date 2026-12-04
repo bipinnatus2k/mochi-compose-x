@@ -1,5 +1,24 @@
 # 工具栏与长按确认
 
+## MochiScaffold
+
+通用页面骨架，参数形式接近 Material 3 的 `Scaffold`：顶栏、底栏、覆盖层和正文都作为 composable 传入。它负责页面底色、玻璃栏的背景来源、底栏高度对正文的让位，以及栏里玻璃的取样环境。
+
+```kotlin
+MochiScaffold(
+    topBar = { MochiTitleBar("收件箱", navigationIcon = { MochiBackButton() }) },
+    bottomBar = { MochiFloatingToolbar { … } },
+) { padding ->
+    // padding 已经包含顶栏、底栏高度；不需要避让时忽略即可
+    LazyColumn(contentPadding = padding) { … }
+}
+```
+
+- `topBar` 贴顶部、`bottomBar` 贴底部；两者先测量再摆放，正文拿到的 `PaddingValues` 是它们的高度。正文仍从 (0, 0) 铺满，底栏浮在正文上。
+- `bottomBar` 的高度同时写进 `LocalMochiBottomBarInset`；页内再用标题骨架时，标题骨架和标签栏都会让出空间，不用手写补白。
+- `overlay` 在最上层铺满整块区域，用 `Modifier.align(...)` 放键盘工具栏、浮动按钮。`MochiToolbarScaffold` 保留为它的兼容入口。
+- 主题打开栏玻璃时，正文会录成背景来源给栏里的按钮取样；栏和正文是兄弟，不会取到自己。标题骨架自己的顶栏已经接好这一套，不用再包 `MochiScaffold`。
+
 ## 底部工具栏
 
 ```kotlin
