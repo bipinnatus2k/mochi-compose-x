@@ -27,7 +27,7 @@ import androidx.compose.ui.unit.dp
  * 玻璃要有背景来源才看得到背后的内容：在页面内容上加 `Modifier.mochiBackdropSource`，
  * 并把同一个 [ui.feice.mochi.effect.glass.MochiBackdrop] 用 `LocalMochiBackdrop` 提供给栏；没有来源时按 [MochiGlass.fallback] 画纯色。
  * 标题脚手架会把正文录给顶栏按钮，MochiNavHost 会把整页录给浮层（菜单、警告框、面板），不用另外接。
- * 正文里的控件（列表里的搜索框、分段控件）不做玻璃：玻璃不能取样包含它自己的内容。
+ * 正文里的控件平时不做玻璃：玻璃不能取样包含它自己的内容。开关、滑块和分段控件按住时只取样自身轨道做透镜，不取样页面。
  * 材质只管浮在内容上的栏、菜单、面板、弹窗和栏里的控件，不改正文内容：正文按钮画不画玻璃由按钮样式决定，
  * 写了玻璃样式（MochiButtonStyle.ProminentGlass / Glass）且 [control] 是玻璃时才画，背景是一块纯色画布（见 MochiButton）。
  */

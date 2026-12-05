@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +30,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -44,8 +48,12 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import ui.feice.mochi.basic.parts.MochiControlLensOverlay
+import ui.feice.mochi.basic.parts.MochiControlLensStyle
 import ui.feice.mochi.basic.parts.drawG2Capsule
 import ui.feice.mochi.basic.parts.drawPillThumb
+import ui.feice.mochi.basic.parts.mochiControlLensSource
+import ui.feice.mochi.basic.parts.rememberMochiControlLensBackdrop
 import ui.feice.mochi.effect.elastic.MochiFollowSpring
 import ui.feice.mochi.effect.elastic.jellyCrossScale
 import ui.feice.mochi.effect.elastic.jellyStretch
@@ -54,6 +62,7 @@ import ui.feice.mochi.effect.glow.MochiGlowDefaults
 import ui.feice.mochi.effect.glow.rememberMochiGlowState
 import ui.feice.mochi.shape.G2PathCache
 import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiGraphics
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.utils.MochiHapticProfile
 import ui.feice.mochi.utils.MochiHaptics
@@ -92,9 +101,9 @@ public object MochiSliderDefaults {
 }
 
 /**
- * 滑块（iOS 26 的样子和手感，不做玻璃）：6dp 的细轨道 + 38×24 的白色胶囊拇指。
+ * 滑块（iOS 26 的样子和手感；主题开启控件玻璃时，按住拇指会抬起成玻璃透镜）：6dp 的细轨道 + 38×24 的胶囊拇指。
  *
- * - 按住：拇指放大、投影变深并发光；左右拖动（相对拖动，按在哪都行，不会跳到手指处），竖着划照样滚页面
+ * - 按住：拇指放大；开启玻璃时变成带折射、高光和投影的透镜，左右拖动（相对拖动，按在哪都行，不会跳到手指处），竖着划照样滚页面
  * - 拖得快时拇指沿运动方向拉长（果冻）
  * - 拖到两端以外：整条滑块朝那一侧被橡皮筋拉长一点，拇指被压扁；碰到两端时轻震
  * - steps > 0 时有刻度，值吸附到刻度上，每过一格轻震
@@ -138,6 +147,13 @@ public fun MochiSlider(
     val shadows = MochiTheme.shadows
     val inactivePath = remember { G2PathCache() }
     val activePath = remember { G2PathCache() }
+    val lensBackdrop = rememberMochiControlLensBackdrop(
+        MochiTheme.materials.controlGlass != null && MochiGraphics.shaders,
+    )
+    val lensActive by remember(lensBackdrop) {
+        derivedStateOf { lensBackdrop != null && state.press > 0.001f }
+    }
+    val lensBase = MochiDefaults.groupedContainer().compositeOver(MochiTheme.colorScheme.surface)
 
     LaunchedEffect(state) { state.run({ currentFraction }) }
 
@@ -153,6 +169,55 @@ public fun MochiSlider(
         val thumbH = 24.dp.toPx()
         val trackH = 6.dp.toPx()
         val maxStretch = MochiSliderDefaults.MaxStretch.toPx()
+
+        fun DrawScope.drawSliderTrack() {
+            val alpha = if (enabled) 1f else MochiDefaults.DisabledAlpha
+            val travel = (size.width - thumbW).coerceAtLeast(1f)
+            val cy = size.height / 2f
+            val st = state.stretch
+            val left = thumbW / 2f + if (st < 0f) st else 0f
+            val right = size.width - thumbW / 2f + if (st > 0f) st else 0f
+            val k = state.press
+            val th = trackH * lerp(1f, 1.35f, k)
+            val f = state.pos
+            val tx = left + (right - left) * f.coerceIn(0f, 1f)
+            val trackL = left - thumbW / 2f
+            val trackR = right + thumbW / 2f
+            drawG2Capsule(inactivePath, Rect(trackL, cy - th / 2f, trackR, cy + th / 2f), colors.inactiveTrack, alpha)
+            if (originFraction == null) {
+                drawG2Capsule(activePath, Rect(trackL, cy - th / 2f, tx + th / 2f, cy + th / 2f), colors.activeTrack, alpha)
+            } else {
+                val ox = left + (right - left) * originFraction
+                val l = min(ox, tx) - th / 2f
+                val r = max(ox, tx) + th / 2f
+                drawG2Capsule(activePath, Rect(l, cy - th / 2f, r, cy + th / 2f), colors.activeTrack, alpha)
+                drawRoundRect(
+                    colors.tick,
+                    Offset(ox - 1.dp.toPx(), cy - th / 2f - 3.dp.toPx()),
+                    Size(2.dp.toPx(), th + 6.dp.toPx()),
+                    CornerRadius(1.dp.toPx()),
+                    alpha = alpha,
+                )
+            }
+            for (d in detentFractions) {
+                val dx = left + (right - left) * d
+                drawRoundRect(
+                    colors.tick,
+                    Offset(dx - 1.dp.toPx(), cy - th / 2f - 3.dp.toPx()),
+                    Size(2.dp.toPx(), th + 6.dp.toPx()),
+                    CornerRadius(1.dp.toPx()),
+                    alpha = alpha,
+                )
+            }
+            if (steps > 0) {
+                val n = steps + 1
+                for (i in 0..n) {
+                    val x = left + (right - left) * i / n
+                    drawCircle(colors.tick, 1.5.dp.toPx(), Offset(x, cy), alpha = alpha)
+                }
+            }
+        }
+
         androidx.compose.foundation.layout.Box(
             modifier
                 .fillMaxWidth()
@@ -220,73 +285,71 @@ public fun MochiSlider(
                         scope.launch { glow.release() }
                         if (drag != null) currentOnFinished?.invoke()
                     }
-                }
-                .drawBehind {
-                    val alpha = if (enabled) 1f else MochiDefaults.DisabledAlpha
-                    val travel = (size.width - thumbW).coerceAtLeast(1f)
-                    val cy = size.height / 2f
-                    // 拖出两端：整条朝那一侧被拉长（拉长量是平滑过的 stretch）
-                    val st = state.stretch
-                    val left = thumbW / 2f + if (st < 0f) st else 0f
-                    val right = size.width - thumbW / 2f + if (st > 0f) st else 0f
-                    val k = state.press
-                    val th = trackH * lerp(1f, 1.35f, k)
-                    val f = state.pos
-                    val tx = left + (right - left) * f.coerceIn(0f, 1f)
-                    // 轨道铺满整个宽度（两端和上下文字对齐），拇指在两端时正好贴着轨道端点，和 iOS 一样
-                    val trackL = left - thumbW / 2f
-                    val trackR = right + thumbW / 2f
-                    drawG2Capsule(inactivePath, Rect(trackL, cy - th / 2f, trackR, cy + th / 2f), colors.inactiveTrack, alpha)
-                    if (originFraction == null) {
-                        drawG2Capsule(activePath, Rect(trackL, cy - th / 2f, tx + th / 2f, cy + th / 2f), colors.activeTrack, alpha)
-                    } else {
-                        // 从原点往拇指那边填；原点处画一个小刻度
-                        val ox = left + (right - left) * originFraction
-                        val l = min(ox, tx) - th / 2f
-                        val r = max(ox, tx) + th / 2f
-                        drawG2Capsule(activePath, Rect(l, cy - th / 2f, r, cy + th / 2f), colors.activeTrack, alpha)
-                        drawRoundRect(
-                            colors.tick,
-                            Offset(ox - 1.dp.toPx(), cy - th / 2f - 3.dp.toPx()),
-                            Size(2.dp.toPx(), th + 6.dp.toPx()),
-                            CornerRadius(1.dp.toPx()),
-                            alpha = alpha,
-                        )
-                    }
-                    for (d in detentFractions) {
-                        val dx = left + (right - left) * d
-                        drawRoundRect(
-                            colors.tick,
-                            Offset(dx - 1.dp.toPx(), cy - th / 2f - 3.dp.toPx()),
-                            Size(2.dp.toPx(), th + 6.dp.toPx()),
-                            CornerRadius(1.dp.toPx()),
-                            alpha = alpha,
-                        )
-                    }
-                    if (steps > 0) {
-                        val n = steps + 1
-                        for (i in 0..n) {
-                            val x = left + (right - left) * i / n
-                            drawCircle(colors.tick, 1.5.dp.toPx(), Offset(x, cy), alpha = alpha)
-                        }
-                    }
-                    // 拇指：按下放大；快速拖动沿运动方向拉长；拉出两端时被压扁一点
-                    val s = jellyStretch(state.vel * travel / thumbW) * gel
-                    val squash = (abs(st) / maxStretch).coerceIn(0f, 1f) * 0.12f
-                    val w = thumbW * lerp(1f, 1.2f, k) * (1f + abs(s)) * (1f - squash)
-                    val h = thumbH * lerp(1f, 1.25f, k) * jellyCrossScale(abs(s)) * (1f + squash * 0.6f)
-                    val rect = Rect(tx - w / 2f, cy - h / 2f, tx + w / 2f, cy + h / 2f)
-                    drawPillThumb(
-                        rect,
-                        colors.thumb.copy(alpha = colors.thumb.alpha * alpha),
-                        colors.thumbShadow,
-                        k,
-                        shadows,
-                        glow,
-                        thumbPath,
-                    )
                 },
-        )
+        ) {
+            if (lensBackdrop != null) {
+                androidx.compose.foundation.layout.Box(
+                    Modifier
+                        .matchParentSize()
+                        .mochiControlLensSource(lensBackdrop)
+                        .drawBehind {
+                            drawRect(lensBase)
+                            drawSliderTrack()
+                        },
+                )
+            }
+            androidx.compose.foundation.layout.Box(
+                Modifier
+                    .matchParentSize()
+                    .drawBehind { drawSliderTrack() },
+            )
+            androidx.compose.foundation.layout.Box(
+                Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = if (lensBackdrop == null) 1f else 1f - state.press.coerceIn(0f, 1f) }
+                    .drawBehind {
+                        val alpha = if (enabled) 1f else MochiDefaults.DisabledAlpha
+                        val travel = (size.width - thumbW).coerceAtLeast(1f)
+                        val cy = size.height / 2f
+                        val st = state.stretch
+                        val left = thumbW / 2f + if (st < 0f) st else 0f
+                        val right = size.width - thumbW / 2f + if (st > 0f) st else 0f
+                        val k = state.press
+                        val tx = left + (right - left) * state.pos.coerceIn(0f, 1f)
+                        val s = jellyStretch(state.vel * travel / thumbW) * gel
+                        val squash = (abs(st) / maxStretch).coerceIn(0f, 1f) * 0.12f
+                        val w = thumbW * lerp(1f, 1.2f, k) * (1f + abs(s)) * (1f - squash)
+                        val h = thumbH * lerp(1f, 1.25f, k) * jellyCrossScale(abs(s)) * (1f + squash * 0.6f)
+                        val rect = Rect(tx - w / 2f, cy - h / 2f, tx + w / 2f, cy + h / 2f)
+                        drawPillThumb(
+                            rect,
+                            colors.thumb.copy(alpha = colors.thumb.alpha * alpha),
+                            colors.thumbShadow,
+                            k,
+                            shadows,
+                            glow,
+                            thumbPath,
+                        )
+                    },
+            )
+            if (lensActive) {
+                MochiControlLensOverlay(
+                    backdrop = lensBackdrop!!,
+                    style = MochiControlLensStyle.SliderThumb,
+                    progress = { state.press },
+                    width = { thumbW },
+                    height = { thumbH },
+                    center = { parentWidth, parentHeight ->
+                        val st = state.stretch
+                        val left = thumbW / 2f + if (st < 0f) st else 0f
+                        val right = parentWidth - thumbW / 2f + if (st > 0f) st else 0f
+                        val tx = left + (right - left) * state.pos.coerceIn(0f, 1f)
+                        Offset(tx, parentHeight / 2f)
+                    },
+                    restingColor = colors.thumb,
+                )
+            }
+        }
     }
 }
 

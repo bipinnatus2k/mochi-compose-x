@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,6 +31,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -49,8 +51,12 @@ import kotlinx.collections.immutable.ImmutableList
 import kotlinx.coroutines.launch
 import ui.feice.mochi.anim.MochiMotionTokens
 import ui.feice.mochi.basic.parts.ControlShadowAlpha
+import ui.feice.mochi.basic.parts.MochiControlLensOverlay
+import ui.feice.mochi.basic.parts.MochiControlLensStyle
+import ui.feice.mochi.basic.parts.rememberMochiControlLensBackdrop
 import ui.feice.mochi.effect.elastic.jellyCrossScale
 import ui.feice.mochi.effect.elastic.jellyStretch
+import ui.feice.mochi.effect.glass.mochiLayerBackdrop
 import ui.feice.mochi.effect.glow.MochiGlowDefaults
 import ui.feice.mochi.effect.glow.drawGlow
 import ui.feice.mochi.effect.glow.rememberMochiGlowState
@@ -58,6 +64,7 @@ import ui.feice.mochi.effect.shadow.drawMochiShadow
 import ui.feice.mochi.shape.G2PathCache
 import ui.feice.mochi.shape.mochiConcentricOutline
 import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiGraphics
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.utils.MochiHapticProfile
 import ui.feice.mochi.utils.MochiHaptics
@@ -131,10 +138,10 @@ public object MochiSegmentedDefaults {
 }
 
 /**
- * iOS 26 的分段选择器（不做玻璃）：灰色胶囊轨道里，选中项是一块抬起来的亮色胶囊，各段等宽。
+ * iOS 26 的分段选择器（主题开启控件玻璃时，按住选中块会抬起成玻璃透镜）：灰色胶囊轨道里，选中项是一块抬起来的亮色胶囊，各段等宽。
  *
  * - 点别的段：松手后选中块滑过去，后沿慢半拍，整块被拉长成一条胶囊、略微变薄，到位后收回（和 [MochiTabBar] 同一套弹簧）
- * - 按住选中块：它放大、胀出轨道、发光；拖着它滑选，经过每一段轻震，拖出两端被橡皮筋拉住，轨道也被手指带着轻微挪动
+ * - 按住选中块：它放大、胀出轨道；开启玻璃时变成带折射、高光和投影的透镜。拖着它滑选，经过每一段轻震，拖出两端被橡皮筋拉住，轨道也被手指带着轻微挪动
  * - 选中项文字加粗，经过时文字的粗细、颜色连续过渡
  *
  * 宽度：给了固定宽度（比如 fillMaxWidth）就等分；否则按最长的那段文字定每段宽度。
@@ -170,6 +177,15 @@ public fun MochiSegmentedControl(
     val hPx = with(density) { behavior.height.toPx() }
     val maxShift = with(density) { Offset(4.dp.toPx(), 2.dp.toPx()) }
     val alpha = if (enabled) 1f else MochiDefaults.DisabledAlpha
+    val lensBackdrop = rememberMochiControlLensBackdrop(
+        MochiTheme.materials.controlGlass != null && MochiGraphics.shaders,
+    )
+    val lensActive by remember(lensBackdrop) {
+        derivedStateOf { lensBackdrop != null && lift.value > 1.001f }
+    }
+    val pressRange = (behavior.pressScale - 1f).coerceAtLeast(0.001f)
+
+    fun lensProgress(): Float = if (lensBackdrop == null) 0f else ((lift.value - 1f) / pressRange).coerceIn(0f, 1f)
 
     LaunchedEffect(state, n, dims.width, hPx) {
         if (dims.width > 0f) state.run(n, { current }, haptics, Size(dims.width, hPx), maxShift)
@@ -202,123 +218,125 @@ public fun MochiSegmentedControl(
         return ind to track
     }
 
-    Layout(
-        modifier = modifier
-            .mochiConcentricOutline()
-            .graphicsLayer { this.alpha = alpha }
-            .drawBehind {
-                if (dims.width <= 0f) return@drawBehind
-                val (ind, track) = geometry()
-                val tp = trackPath.get(track, track.height / 2f, 1f)
-                drawPath(tp, colors.track)
-                drawGlow(trackGlow, Outline.Generic(tp), trackGlow.center, intensityScale = 0.5f)
-                // 选中块的投影：和开关拇指同一档（contact）的软影，不是错开一层的实心影（那样边上是一道硬线）；
-                // 阴影色按拇指默认阴影色的浓度（22%）
-                val shadowColor = colors.shadow.copy(alpha = colors.shadow.alpha * ControlShadowAlpha)
-                drawMochiShadow(ind, ind.height / 2f, shadow.resolve(this, dark), shadowColor)
-                val p = thumbPath.get(ind, ind.height / 2f, 1f)
-                drawPath(p, colors.thumb)
-                drawGlow(glow, Outline.Generic(p), glow.center)
+    val drawModifier = Modifier.drawBehind {
+        if (dims.width <= 0f) return@drawBehind
+        val (ind, track) = geometry()
+        val tp = trackPath.get(track, track.height / 2f, 1f)
+        drawPath(tp, colors.track)
+        drawGlow(trackGlow, Outline.Generic(tp), trackGlow.center, intensityScale = 0.5f)
+        // 选中块的投影：和开关拇指同一档（contact）的软影，不是错开一层的实心影（那样边上是一道硬线）；
+        // 阴影色按拇指默认阴影色的浓度（22%）
+        val shadowColor = colors.shadow.copy(alpha = colors.shadow.alpha * ControlShadowAlpha)
+        val lensP = lensProgress()
+        drawMochiShadow(
+            ind,
+            ind.height / 2f,
+            shadow.resolve(this, dark),
+            shadowColor.copy(alpha = shadowColor.alpha * (1f - lensP)),
+        )
+        val p = thumbPath.get(ind, ind.height / 2f, 1f)
+        drawPath(p, colors.thumb.copy(alpha = colors.thumb.alpha * (1f - lensP)))
+        drawGlow(glow, Outline.Generic(p), glow.center, intensityScale = 1f - lensP)
+    }
+    val inputModifier = Modifier.pointerInput(enabled, n) {
+        if (!enabled) return@pointerInput
+        awaitEachGesture {
+            val down = awaitFirstDown()
+            if (dims.seg <= 0f) return@awaitEachGesture
+            fun indexAt(x: Float) = (x - padPx - dims.seg / 2f) / dims.seg
+            val at = indexAt(down.position.x)
+            // 按在选中块上：拿起来拖；按在别的段上：松手再滑过去（iOS 的做法）
+            val onThumb = abs(at - state.pos) < 0.5f
+            val trackR = MochiGlowDefaults.radius(Size(dims.width, hPx), this)
+            scope.launch { trackGlow.press(down.position, trackR) }
+            if (onThumb) {
+                state.finger = at
+                state.drag = Offset.Zero
+                state.held = true
+                scope.launch { glow.press(down.position, MochiGlowDefaults.radius(Size(dims.seg, hPx), this@pointerInput)) }
+                scope.launch { lift.animateTo(behavior.pressScale, MochiMotionTokens.PressDown) }
+            } else {
+                dims.pressed = at.roundToInt().coerceIn(0, n - 1)
             }
-            .pointerInput(enabled, n) {
-                if (!enabled) return@pointerInput
-                awaitEachGesture {
-                    val down = awaitFirstDown()
-                    if (dims.seg <= 0f) return@awaitEachGesture
-                    fun indexAt(x: Float) = (x - padPx - dims.seg / 2f) / dims.seg
-                    val at = indexAt(down.position.x)
-                    // 按在选中块上：拿起来拖；按在别的段上：松手再滑过去（iOS 的做法）
-                    val onThumb = abs(at - state.pos) < 0.5f
-                    val trackR = MochiGlowDefaults.radius(Size(dims.width, hPx), this)
-                    scope.launch { trackGlow.press(down.position, trackR) }
-                    if (onThumb) {
-                        state.finger = at
-                        state.drag = Offset.Zero
-                        state.held = true
-                        scope.launch { glow.press(down.position, MochiGlowDefaults.radius(Size(dims.seg, hPx), this@pointerInput)) }
-                        scope.launch { lift.animateTo(behavior.pressScale, MochiMotionTokens.PressDown) }
-                    } else {
-                        dims.pressed = at.roundToInt().coerceIn(0, n - 1)
-                    }
-                    var released = false
-                    var last = down.position
-                    while (true) {
-                        val e = awaitPointerEvent()
-                        val ch = e.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!ch.pressed) {
-                            released = true
-                            break
-                        }
-                        last = ch.position
-                        if (onThumb) {
-                            state.finger = indexAt(ch.position.x)
-                            state.drag = ch.position - down.position
-                            glow.moveTo(ch.position)
-                        }
-                        trackGlow.moveTo(ch.position)
-                        ch.consume()
-                    }
-                    trackGlow.markReleased()
-                    scope.launch { trackGlow.release() }
-                    dims.pressed = -1
-                    if (onThumb) {
-                        val target = state.finger.roundToInt().coerceIn(0, n - 1)
-                        state.release(if (released) target else null)
-                        glow.markReleased()
-                        scope.launch { glow.release() }
-                        scope.launch { lift.animateTo(1f, MochiMotionTokens.PressRelease) }
-                        if (released && target != current) currentOnSelect(target)
-                    } else if (released) {
-                        // 手指还在轨道上才算点中（滑出去取消）
-                        val inside = last.y in -hPx * 0.5f..hPx * 1.5f && last.x in 0f..dims.width
-                        val target = indexAt(last.x).roundToInt().coerceIn(0, n - 1)
-                        if (inside && target != current) {
-                            haptics.tick()
-                            currentOnSelect(target)
-                        }
-                    }
+            var released = false
+            var last = down.position
+            while (true) {
+                val e = awaitPointerEvent()
+                val ch = e.changes.firstOrNull { it.id == down.id } ?: break
+                if (!ch.pressed) {
+                    released = true
+                    break
                 }
-            },
-        content = {
-            items.forEachIndexed { i, label ->
-                Box(
-                    Modifier
-                        .graphicsLayer {
-                            // 跟着轨道一起挪；按住别的段时那段变淡一点
-                            translationX = state.offset.x
-                            translationY = state.offset.y
-                            this.alpha = if (dims.pressed == i && i != current) 0.55f else 1f
-                        }
-                        .semantics(mergeDescendants = true) {
-                            role = Role.Tab
-                            selected = i == selectedIndex
-                            onClick {
-                                currentOnSelect(i)
-                                true
-                            }
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    // 两层文字交叉淡入淡出：普通 / 选中（加粗），粗细跟着选中块的位置连续变化（iOS：13pt，选中 Semibold）
-                    val style = MochiTheme.textStyles.footnote
-                    Text(
-                        label,
-                        style = style,
-                        color = colors.content,
-                        maxLines = 1,
-                        modifier = Modifier.graphicsLayer { this.alpha = 1f - (1f - abs(state.pos - i)).coerceIn(0f, 1f) },
-                    )
-                    Text(
-                        label,
-                        style = style.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.selectedContent,
-                        maxLines = 1,
-                        modifier = Modifier.graphicsLayer { this.alpha = (1f - abs(state.pos - i)).coerceIn(0f, 1f) },
-                    )
+                last = ch.position
+                if (onThumb) {
+                    state.finger = indexAt(ch.position.x)
+                    state.drag = ch.position - down.position
+                    glow.moveTo(ch.position)
+                }
+                trackGlow.moveTo(ch.position)
+                ch.consume()
+            }
+            trackGlow.markReleased()
+            scope.launch { trackGlow.release() }
+            dims.pressed = -1
+            if (onThumb) {
+                val target = state.finger.roundToInt().coerceIn(0, n - 1)
+                state.release(if (released) target else null)
+                glow.markReleased()
+                scope.launch { glow.release() }
+                scope.launch { lift.animateTo(1f, MochiMotionTokens.PressRelease) }
+                if (released && target != current) currentOnSelect(target)
+            } else if (released) {
+                // 手指还在轨道上才算点中（滑出去取消）
+                val inside = last.y in -hPx * 0.5f..hPx * 1.5f && last.x in 0f..dims.width
+                val target = indexAt(last.x).roundToInt().coerceIn(0, n - 1)
+                if (inside && target != current) {
+                    haptics.tick()
+                    currentOnSelect(target)
                 }
             }
-        },
-    ) { measurables, c ->
+        }
+    }
+    val segmentedContent: @Composable () -> Unit = {
+        items.forEachIndexed { i, label ->
+            Box(
+                Modifier
+                    .graphicsLayer {
+                        // 跟着轨道一起挪；按住别的段时那段变淡一点
+                        translationX = state.offset.x
+                        translationY = state.offset.y
+                        this.alpha = if (dims.pressed == i && i != current) 0.55f else 1f
+                    }
+                    .semantics(mergeDescendants = true) {
+                        role = Role.Tab
+                        selected = i == selectedIndex
+                        onClick {
+                            currentOnSelect(i)
+                            true
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                // 两层文字交叉淡入淡出：普通 / 选中（加粗），粗细跟着选中块的位置连续变化（iOS：13pt，选中 Semibold）
+                val style = MochiTheme.textStyles.footnote
+                Text(
+                    label,
+                    style = style,
+                    color = colors.content,
+                    maxLines = 1,
+                    modifier = Modifier.graphicsLayer { this.alpha = 1f - (1f - abs(state.pos - i)).coerceIn(0f, 1f) },
+                )
+                Text(
+                    label,
+                    style = style.copy(fontWeight = FontWeight.SemiBold),
+                    color = colors.selectedContent,
+                    maxLines = 1,
+                    modifier = Modifier.graphicsLayer { this.alpha = (1f - abs(state.pos - i)).coerceIn(0f, 1f) },
+                )
+            }
+        }
+    }
+    val measurePolicy = MeasurePolicy { measurables, c ->
         val h = hPx.roundToInt()
         val segPad = behavior.segmentPadding.roundToPx()
         val loose = Constraints(maxHeight = h)
@@ -338,6 +356,49 @@ public fun MochiSegmentedControl(
             ps.forEachIndexed { i, p ->
                 val cx = pad + seg * (i + 0.5f)
                 p.place((cx - p.width / 2f).roundToInt(), (h - p.height) / 2)
+            }
+        }
+    }
+
+    if (lensBackdrop == null) {
+        Layout(
+            modifier = modifier
+                .mochiConcentricOutline()
+                .graphicsLayer { this.alpha = alpha }
+                .then(drawModifier)
+                .then(inputModifier),
+            content = segmentedContent,
+            measurePolicy = measurePolicy,
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .mochiConcentricOutline()
+                .graphicsLayer { this.alpha = alpha },
+        ) {
+            Layout(
+                modifier = Modifier
+                    .mochiLayerBackdrop(lensBackdrop)
+                    .then(drawModifier)
+                    .then(inputModifier),
+                content = segmentedContent,
+                measurePolicy = measurePolicy,
+            )
+            if (lensActive) {
+                MochiControlLensOverlay(
+                    backdrop = lensBackdrop,
+                    style = MochiControlLensStyle.SegmentedIndicator,
+                    progress = { lensProgress() },
+                    width = { dims.seg },
+                    height = { hPx - padPx * 2f },
+                    center = { _, parentHeight ->
+                        val indicator = slot(state.pos)
+                        Offset(indicator.center.x + state.offset.x, parentHeight / 2f + state.offset.y)
+                    },
+                    restingColor = colors.thumb,
+                    scaleX = { 1f + abs(jellyStretch(state.vel) * behavior.gel) * 0.35f },
+                    scaleY = { jellyCrossScale(abs(jellyStretch(state.vel) * behavior.gel)) },
+                )
             }
         }
     }

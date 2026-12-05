@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -42,8 +45,12 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import ui.feice.mochi.basic.parts.MochiControlLensOverlay
+import ui.feice.mochi.basic.parts.MochiControlLensStyle
 import ui.feice.mochi.basic.parts.drawG2Capsule
 import ui.feice.mochi.basic.parts.drawPillThumb
+import ui.feice.mochi.basic.parts.mochiControlLensSource
+import ui.feice.mochi.basic.parts.rememberMochiControlLensBackdrop
 import ui.feice.mochi.effect.elastic.MochiFollowSpring
 import ui.feice.mochi.effect.elastic.jellyCrossScale
 import ui.feice.mochi.effect.elastic.jellyStretch
@@ -53,6 +60,7 @@ import ui.feice.mochi.effect.glow.rememberMochiGlowState
 import ui.feice.mochi.shape.G2PathCache
 import ui.feice.mochi.shape.mochiConcentricOutline
 import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiGraphics
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.utils.MochiHapticProfile
 import ui.feice.mochi.utils.MochiHaptics
@@ -78,10 +86,10 @@ public object MochiSwitchDefaults {
 }
 
 /**
- * 开关（iOS 26 的样子和手感，不做玻璃）：64×28 的轨道 + 38×24 的胶囊拇指。
+ * 开关（iOS 26 的样子和手感；主题开启控件玻璃时，按住拇指会抬起成玻璃透镜）：64×28 的轨道 + 38×24 的胶囊拇指。
  *
  * - 点一下：拇指带速度滑过去，沿运动方向拉长、到位压扁回弹，轨道颜色随拇指位置连续过渡
- * - 按住：拇指放大到溢出轨道、投影变深并发光；左右拖动跟手，拖出两端被橡皮筋拉住，过中线轻震；松手按位置决定开关
+ * - 按住：拇指放大到溢出轨道；开启玻璃时变成带折射、高光和投影的透镜，左右拖动跟手，拖出两端被橡皮筋拉住，过中线轻震；松手按位置决定开关
  * - 状态改变时有确认触感
  */
 @Composable
@@ -106,6 +114,13 @@ public fun MochiSwitch(
     val shadows = MochiTheme.shadows
     val trackPath = remember { G2PathCache() }
     val interactive = enabled && onCheckedChange != null
+    val lensBackdrop = rememberMochiControlLensBackdrop(
+        MochiTheme.materials.controlGlass != null && MochiGraphics.shaders,
+    )
+    val lensActive by remember(lensBackdrop) {
+        derivedStateOf { lensBackdrop != null && state.press > 0.001f }
+    }
+    val lensBase = MochiDefaults.groupedContainer().compositeOver(MochiTheme.colorScheme.surface)
 
     LaunchedEffect(state) { state.run({ currentChecked }, haptics) }
 
@@ -114,6 +129,13 @@ public fun MochiSwitch(
         val thumbW = 38.dp.toPx()
         val thumbH = 24.dp.toPx()
         val travel = 64.dp.toPx() - inset * 2f - thumbW
+
+        fun DrawScope.drawSwitchTrack() {
+            val pc = state.pos.coerceIn(0f, 1f)
+            val track = lerp(colors.uncheckedTrack, colors.checkedTrack, pc)
+            drawG2Capsule(trackPath, Rect(Offset.Zero, size), track)
+        }
+
         androidx.compose.foundation.layout.Box(
             modifier
                 .mochiConcentricOutline()
@@ -187,32 +209,63 @@ public fun MochiSwitch(
                             }
                         }
                     }
-                }
-                .drawBehind {
-                    val alpha = 1f
-                    val p = state.pos
-                    val pc = p.coerceIn(0f, 1f)
-                    val track = lerp(colors.uncheckedTrack, colors.checkedTrack, pc)
-                    drawG2Capsule(trackPath, Rect(Offset.Zero, size), track, alpha)
-                    // 拇指：按下放大到溢出轨道（偏宽），速度大时沿运动方向拉长
-                    val k = state.press
-                    val s = jellyStretch(state.vel * travel / thumbW) * gel
-                    val w = thumbW * lerp(1f, 1.22f, k) * (1f + abs(s))
-                    val h = thumbH * lerp(1f, 1.34f, k) * jellyCrossScale(abs(s))
-                    val cx = inset + thumbW / 2f + p * travel
-                    val cy = size.height / 2f
-                    val rect = Rect(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
-                    drawPillThumb(
-                        rect,
-                        colors.thumb.copy(alpha = colors.thumb.alpha * alpha),
-                        colors.thumbShadow,
-                        k,
-                        shadows,
-                        glow,
-                        thumbPath,
-                    )
                 },
-        )
+        ) {
+            if (lensBackdrop != null) {
+                androidx.compose.foundation.layout.Box(
+                    Modifier
+                        .matchParentSize()
+                        .mochiControlLensSource(lensBackdrop)
+                        .drawBehind {
+                            drawRect(lensBase)
+                            drawSwitchTrack()
+                        },
+                )
+            }
+            androidx.compose.foundation.layout.Box(
+                Modifier
+                    .matchParentSize()
+                    .drawBehind { drawSwitchTrack() },
+            )
+            androidx.compose.foundation.layout.Box(
+                Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = if (lensBackdrop == null) 1f else 1f - state.press.coerceIn(0f, 1f) }
+                    .drawBehind {
+                        val p = state.pos
+                        val k = state.press
+                        val s = jellyStretch(state.vel * travel / thumbW) * gel
+                        val w = thumbW * lerp(1f, 1.22f, k) * (1f + abs(s))
+                        val h = thumbH * lerp(1f, 1.34f, k) * jellyCrossScale(abs(s))
+                        val cx = inset + thumbW / 2f + p * travel
+                        val cy = size.height / 2f
+                        val rect = Rect(cx - w / 2f, cy - h / 2f, cx + w / 2f, cy + h / 2f)
+                        drawPillThumb(
+                            rect,
+                            colors.thumb,
+                            colors.thumbShadow,
+                            k,
+                            shadows,
+                            glow,
+                            thumbPath,
+                        )
+                    },
+            )
+            if (lensActive) {
+                val cy = 14.dp.toPx()
+                MochiControlLensOverlay(
+                    backdrop = lensBackdrop!!,
+                    style = MochiControlLensStyle.SwitchThumb,
+                    progress = { state.press },
+                    width = { thumbW },
+                    height = { thumbH },
+                    center = { _, _ -> Offset(inset + thumbW / 2f + state.pos * travel, cy) },
+                    restingColor = colors.thumb,
+                    scaleX = { 1f + abs(jellyStretch(state.vel * travel / thumbW) * gel) * 0.5f },
+                    scaleY = { jellyCrossScale(abs(jellyStretch(state.vel * travel / thumbW) * gel)) },
+                )
+            }
+        }
     }
 }
 
