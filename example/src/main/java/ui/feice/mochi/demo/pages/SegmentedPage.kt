@@ -40,7 +40,7 @@ fun SegmentedPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
 
     DemoPage(entry, modifier) {
         demoItem {
-            DemoSection("试一试", footer = "点一段，或按住选中块拖动。") {
+            DemoSection("试一试", footer = "点一段，或按住选中块拖动；主题开启玻璃时，选中块会抬起成玻璃透镜。") {
                 MochiSegmentedControl(
                     range,
                     { range = it },

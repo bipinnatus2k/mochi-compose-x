@@ -51,7 +51,7 @@ fun SliderPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
     var offset by rememberSaveable { mutableFloatStateOf(0f) }
     DemoPage(entry, modifier) {
         demoItem {
-            MochiListSection(header = "试一试") {
+            MochiListSection(header = "试一试", footer = "按住滑块；主题开启玻璃时，拇指会抬起成玻璃透镜。") {
                 MochiListSliderRow(
                     volume,
                     { volume = it },

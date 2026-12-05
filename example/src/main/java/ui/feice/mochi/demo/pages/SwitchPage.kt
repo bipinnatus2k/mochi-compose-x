@@ -33,7 +33,7 @@ fun SwitchPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
 
     DemoPage(entry, modifier) {
         demoItem {
-            MochiListSection(header = "试一试") {
+            MochiListSection(header = "试一试", footer = "按住开关；主题开启玻璃时，拇指会抬起成玻璃透镜。") {
                 SettingRow(DemoIcons.WIFI, "无线局域网", wifi, { wifi = it })
                 SettingRow(DemoIcons.PLANE, "飞行模式", plane, { plane = it })
                 SettingRow(DemoIcons.MOON, "勿扰模式", dnd, { dnd = it })
