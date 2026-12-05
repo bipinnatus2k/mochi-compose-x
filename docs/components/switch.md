@@ -1,12 +1,11 @@
 # MochiSwitch
 
-Switch with the look and feel of iOS 26 (without glass): a 64×28 track and a 38×24 white capsule thumb, both G2 continuous-curvature capsules.
+Switch with the look and feel of iOS 26: a 64×28 track and a 38×24 white capsule thumb, both G2 continuous-curvature capsules. It stays solid by default; when control glass is enabled and the graphics level supports shaders, holding the thumb lifts it into a refractive glass lens with highlight and shadow.
 
 Thumb and inactive-track defaults read `MochiDefaults.controlThumb()` / `controlTrack()`. Without `LocalMochiControlPalette`, the original white thumb and `fill()` track remain (`fill()` itself can be overridden by `MochiControlPalette.fill`). Appearance presets may override them; explicitly supplied `colors` still take precedence.
 
 - Tap: the thumb slides over with speed, stretching along its motion and squashing with a bounce when it arrives; the track color follows the thumb position continuously.
-- Press: the thumb grows past the track, with a deeper shadow and a glow.
-- Drag: the thumb follows the finger, is held back by a rubber band past either end, and ticks when crossing the middle; on release its position decides on or off.
+- Press: the thumb grows past the track with a deeper shadow and a glow; with glass enabled it becomes a glass lens. Drag follows the finger, is held back by a rubber band past either end, and ticks when crossing the middle; on release its position decides on or off.
 - A confirm haptic plays when the state changes.
 
 ## Usage

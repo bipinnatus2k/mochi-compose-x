@@ -112,7 +112,7 @@ fun HomeScaffold(content: @Composable (Modifier) -> Unit, tabBar: @Composable ()
 - 自己用「懒加载列表 + `MochiTitleBar`」排页面时：`val backdrop = rememberMochiBarBackdrop()`，列表加 `Modifier.mochiBackdropSource(backdrop)`（放在 `mochiScrollEdgeBlur` 前面），`MochiTitleBar(…, backdrop = backdrop)`。主题的按钮不是玻璃时 `rememberMochiBarBackdrop()` 返回 null，不多录一层
 - 最外层的 `MochiNavHost` 把整页录给浮层（菜单、气泡、警告框）；从浮层里再打开的浮层，底下是那份录制再叠上外面那个浮层
 
-正文里的控件（列表里的搜索框、分段控件、纯色样式的按钮）不做玻璃：玻璃不能取样包含它自己的内容。正文按钮要玻璃就写玻璃样式（`ProminentGlass` / `Glass`），背景是一块纯色画布，见[按钮](../components/button.md)。
+正文里的控件平时不做玻璃：玻璃不能取样包含它自己的内容。开关、滑块和分段控件按住时只取样自身轨道做透镜，不取样页面；列表里的搜索框和纯色样式按钮仍是纯色。正文按钮要玻璃就写玻璃样式（`ProminentGlass` / `Glass`），背景是一块纯色画布，见[按钮](../components/button.md)。
 
 按下时玻璃里叠两层（网页版从 NSGlassEffectView 量的）：一层提饱和矩阵，14ms 淡入到 0.5、28ms 淡出；一层手指处的白色高斯光晕（sigma 是短边的 0.675 倍），60ms 淡入到 0.525，松手时 65ms 放大到 4 倍、62ms 淡出。自己的玻璃用 `MochiGlassSurface(modifier, material, backdrop, cornerRadius, interactionSource) { … }`，给了 `interactionSource` 就有。
 

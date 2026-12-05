@@ -1,6 +1,6 @@
 # Segmented control
 
-The iOS 26 segmented control (without glass): an opaque gray capsule track (it does not show what is behind it on cards, sheets, glass or web content) with the selected item as a raised light capsule, all segments equal width. Glow and deformation are the same as the [Tab bar](tabbar.md).
+The iOS 26 segmented control: an opaque gray capsule track (it does not show what is behind it on cards, sheets, glass or web content) with the selected item as a raised light capsule, all segments equal width. It stays solid by default; when control glass is enabled and the graphics level supports shaders, holding the selection lifts it into a refractive glass lens with highlight and shadow. Glow and deformation are the same as the [Tab bar](tabbar.md).
 
 ```kotlin
 var i by remember { mutableIntStateOf(0) }
@@ -15,7 +15,7 @@ MochiSegmentedControl(
 ## Interaction
 
 - Tap another segment: on release the thumb slides over with its back edge lagging, stretching into one longer, slightly thinner capsule that settles on arrival (a single shape, so nothing bulges)
-- Hold the thumb: it grows past the track and glows; drag it to choose, with a light tick at each segment; past the ends it is held back by a rubber band, and the track moves slightly with the finger
+- Hold the thumb: it grows past the track and glows; with glass enabled it becomes a glass lens that refracts the labels and track. Drag it to choose, with a light tick at each segment; past the ends it is held back by a rubber band, and the track moves slightly with the finger
 - The selected label is semibold; weight and color change continuously as the thumb passes
 - A segment you are holding dims; sliding off the track before release cancels
 

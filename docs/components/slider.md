@@ -1,10 +1,10 @@
 # MochiSlider
 
-Slider with the look and feel of iOS 26 (without glass), 36dp tall: a 6dp track and a 38×24 white capsule thumb, both G2 continuous-curvature capsules.
+Slider with the look and feel of iOS 26, 44dp tall: a 6dp track and a 38×24 white capsule thumb, both G2 continuous-curvature capsules. It stays solid by default; when control glass is enabled and the graphics level supports shaders, holding the thumb lifts it into a refractive glass lens with highlight and shadow.
 
 Thumb and inactive-track defaults read `MochiDefaults.sliderThumb()` / `controlTrack()`. Without `LocalMochiControlPalette`, the original white thumb and `fill()` track remain. Appearance presets may override them; explicitly supplied `colors` still take precedence.
 
-- Press: the thumb grows, with a deeper shadow and a glow, and the track gets a little thicker.
+- Press: the thumb grows with a deeper shadow and a glow, and the track gets a little thicker; with glass enabled the thumb becomes a glass lens sampled only from the slider's own track, so it never records itself.
 - Drag: dragging is relative, so you can start anywhere and the thumb doesn't jump to the finger. Dragging starts once the finger crosses the touch slop with horizontal movement at least as large as vertical (diagonal drags are caught), so mostly vertical swipes still scroll the page; after that only horizontal movement counts.
 - Jelly: the thumb stretches along its motion when dragged fast.
 - Ends: past either end, the whole slider stretches a little toward that side on a rubber band and the thumb squashes; reaching an end ticks.
