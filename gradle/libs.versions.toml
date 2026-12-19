@@ -5,6 +5,7 @@ composeBom = "2026.09.00"
 activityCompose = "1.13.0"
 nav3 = "1.2.0"
 coreKtx = "1.15.0"
+graphicsShapes = "1.1.0"
 capsule = "2.1.3"
 backdrop = "1.0.6"
 materialKolor = "4.1.1"
@@ -43,6 +44,7 @@ androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graph
 androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 androidx-navigation3-runtime = { group = "androidx.navigation3", name = "navigation3-runtime", version.ref = "nav3" }
 androidx-navigation3-ui = { group = "androidx.navigation3", name = "navigation3-ui", version.ref = "nav3" }
+androidx-graphics-shapes = { group = "androidx.graphics", name = "graphics-shapes", version.ref = "graphicsShapes" }
 kyant-capsule = { group = "io.github.kyant0", name = "capsule", version.ref = "capsule" }
 kyant-backdrop = { group = "io.github.kyant0", name = "backdrop", version.ref = "backdrop" }
 materialkolor-utilities = { group = "com.materialkolor", name = "material-color-utilities", version.ref = "materialKolor" }

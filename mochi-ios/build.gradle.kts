@@ -25,6 +25,10 @@ kotlin {
     }
 }
 
+composeCompiler {
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("gradle/compose-stability.conf"))
+}
+
 dependencies {
     api(project(":mochi-compose"))
     implementation(platform(libs.androidx.compose.bom))

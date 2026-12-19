@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.demo.about.AboutPage
@@ -72,10 +73,14 @@ private fun HomeScreen(controller: ThemeController, modifier: Modifier = Modifie
         behavior = MochiTabBarDefaults.iconOnlyBehavior(selectedLabelOnly = true),
     ) { page ->
         when (page) {
-            0 -> CatalogGrid("组件", catalog.filter { it.group == CatalogGroup.Components })
-            1 -> CatalogGrid("效果", catalog.filter { it.group == CatalogGroup.Effects })
-            2 -> CatalogGrid("导航", catalog.filter { it.group == CatalogGroup.Navigation })
+            0 -> CatalogGrid("组件", ComponentEntries)
+            1 -> CatalogGrid("效果", EffectEntries)
+            2 -> CatalogGrid("导航", NavigationEntries)
             else -> ThemeTab(controller)
         }
     }
 }
+
+private val ComponentEntries = catalog.filter { it.group == CatalogGroup.Components }.toImmutableList()
+private val EffectEntries = catalog.filter { it.group == CatalogGroup.Effects }.toImmutableList()
+private val NavigationEntries = catalog.filter { it.group == CatalogGroup.Navigation }.toImmutableList()

@@ -25,9 +25,10 @@ import androidx.navigation3.ui.NavDisplay
 import ui.feice.mochi.anim.MochiMotionTokens
 import ui.feice.mochi.anim.MochiMotions
 import ui.feice.mochi.anim.MochiSprings
+import ui.feice.mochi.effect.glass.GlassSource
 import ui.feice.mochi.effect.glass.LocalGlassSources
+import ui.feice.mochi.effect.glass.WindowBackdropDemand
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
-import ui.feice.mochi.effect.glass.source
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 
@@ -134,6 +135,7 @@ public fun MochiNavHost(
     geo.defaultCorners = corners ?: screenCorners
     geo.enclosingCorners = if (corners == null) surface?.corners else null
     geo.glassOpaque = surface?.takeIf { it.glass != null }?.opaque
+    geo.inPanel = surface != null
     geo.fallbackCorner = if (corners == null && surface == null) with(LocalDensity.current) { SlideFallbackCorner.toPx() } else 0f
 
     // 包一层 entryProvider：每个 key 最新生成的条目登记进引擎（sync 按 key 配对，见 MochiNavSync.kt）
@@ -160,18 +162,27 @@ public fun MochiNavHost(
     config.surface = surface
     config.predictiveBack = predictiveBack
     // 最外层的导航主机把整页录下来给浮层（菜单、警告框、面板）的玻璃取样；面板里的内层主机、没有玻璃的主题不录
-    config.windowBackdrop =
+    val windowBackdrop =
         if (windowGlass && surface == null && LocalGlassSources.current.window == null && MochiTheme.materials.anyGlass) {
             rememberMochiBackdrop(MochiDefaults.groupedBackground())
         } else {
             null
         }
+    config.windowBackdrop = windowBackdrop
+    val demand = remember(windowBackdrop) { WindowBackdropDemand() }
+    config.demand = demand
+    val windowSource = remember(windowBackdrop, demand) { windowBackdrop?.let { GlassSource(it.layer, it.face, demand) } }
+    config.windowSource = windowSource
+    val currentGlassSources = LocalGlassSources.current
+    val providedGlassSources = remember(currentGlassSources, windowSource) {
+        currentGlassSources.copy(window = windowSource ?: currentGlassSources.window)
+    }
     CompositionLocalProvider(
         LocalMochiNavEngine provides engine,
         LocalMochiNavBackStack provides backStack,
         LocalMochiNavSurface provides null,
         LocalMochiPredictiveBack provides predictiveBack,
-        LocalGlassSources provides LocalGlassSources.current.let { it.copy(window = config.windowBackdrop?.source ?: it.window) },
+        LocalGlassSources provides providedGlassSources,
     ) {
         NavDisplay(
             backStack = backStack,
