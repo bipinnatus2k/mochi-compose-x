@@ -62,7 +62,19 @@ Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
 | `onClick` | `() -> Unit` | 必填 | 点击卡片时的回调。 |
 | `modifier` | `Modifier` | `Modifier` | 修饰符（通常在此指定卡片宽度与宽高比）。 |
 | `cornerRadius` | `Dp` | `MochiSelectFrameDefaults.CornerRadius` | 外圈描边的连续圆角半径；内部预览区域按 `cornerRadius - Gap` 同心裁剪。 |
+| `enabled` | `Boolean` | `true` | 为 `false` 时整卡点不到（不触发 `onClick`、无按压形变），以 `MochiDefaults.DisabledAlpha` 变淡，无障碍读作禁用。 |
 | `content` | `@Composable () -> Unit` | 必填 | 卡片内部展示的预览内容。 |
+
+已选时再点击不会触发 `onClick`（内部拦截，与 `MochiSegmentedControl` 单选口径一致）。一组卡片要让读屏把它们读成一组单选时，在外层容器上加 `mochiSelectGroup()` 即可（包一层 `selectableGroup()`，子项本身已带单选角色与选中态）：
+
+```kotlin
+import ui.feice.mochi.basic.mochiSelectGroup
+
+Row(Modifier.mochiSelectGroup()) {
+    MochiSelectFrame(light, onClick = { mode = Mode.Light }) { … }
+    MochiSelectFrame(dark, onClick = { mode = Mode.Dark }) { … }
+}
+```
 
 ### `MochiSelectionCheck`
 

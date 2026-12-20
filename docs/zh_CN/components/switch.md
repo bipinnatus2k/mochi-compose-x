@@ -73,6 +73,35 @@ MochiCheckbox(
 
 在整行可点的场景中，可将 `onCheckedChange` 设为 `null`，由外层行统一处理点击，使文字与勾选圈共享同一点击热区。
 
+### MochiCheckbox 三态版（`ToggleableState`）
+
+需要半选态时（如全选复选框表示部分选中）用三态重载：`checked` 与 `onCheckedChange` 改走 `ToggleableState`，其余参数（`modifier` / `enabled` / `colors`）与 Boolean 版一致。点击循环为 `On → Off`、`Off → On`、`Indeterminate → On`，与 Material 三态惯例一致；语义上报的 `toggleableState` 是传入的 `ToggleableState` 原值。
+
+```kotlin
+import androidx.compose.ui.state.ToggleableState
+
+var selectAllState by remember { mutableStateOf(ToggleableState.Indeterminate) }
+
+MochiCheckbox(
+    checked = selectAllState,
+    onCheckedChange = { selectAllState = it },
+)
+```
+
+半选（`Indeterminate`，动画目标 `0.5`）直接复用现行 progress 插值画法：`0 < p < 1` 时画半透明实心圆，并按钳制比例截取对勾路径，所以稳定在 `0.5` 时最终呈现为半透明圆加半截对勾，不新增绘制分支。从 `On` / `Off` 收敛到半选或离开半选的过程中，会短暂看到半截对勾的插值——这是与二态勾选动画同一套插值结果。
+
+语义契约：`onCheckedChange` 为 `null` 时仍上报 `Role.Checkbox` 与 `toggleableState`，但不带点击动作（只显示、不接点击和指针），这与 `MochiSwitch` 的口径一致，null 只表示「不可交互」不表示「没有状态」；整行可点场景由父行承担点击与无障碍状态时，本控件只负责显示，让读屏只读父行上报的那一遍状态，不要父行与本控件同时上报 `toggleableState`，以免出现两个勾选状态。
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `checked` | `ToggleableState` | 必填 | 当前状态：`On` / `Off` / `Indeterminate`（半选动画目标 `0.5`） |
+| `onCheckedChange` | `((ToggleableState) -> Unit)?` | 必填 | 状态变更回调；点击循环为 `On → Off`、`Off → On`、`Indeterminate → On`。传 `null` 时仅负责显示（仍上报角色与状态、不带点击），点击交由外层容器处理 |
+| `modifier` | `Modifier` | `Modifier` | 修饰符 |
+| `enabled` | `Boolean` | `true` | 是否启用；为 `false` 时透明度降为 `0.4f`、不响应点击，并额外标记 disabled 语义 |
+| `colors` | `MochiCheckboxColors` | `MochiCheckboxDefaults.colors()` | 选中实心圆（`checked`）、对勾（`checkmark`）与未选中圆环（`ring`）配色 |
+
+Boolean 版保留不废弃，内部转发到三态版（`ToggleableState(checked)` 进、`value == ToggleableState.On` 出），二态场景可直接沿用上面的 Boolean 签名。
+
 ### MochiCheckbox 参数
 
 | 参数 | 类型 | 默认值 | 说明 |

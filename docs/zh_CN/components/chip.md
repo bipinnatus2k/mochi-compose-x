@@ -73,6 +73,24 @@ MochiChipGroup(
     showCheck = true,
 )
 
+// 状态版多选：选中集合和翻转都走状态对象，不用再接 selectedValues / onSelectionChange
+import ui.feice.mochi.basic.rememberMochiChipGroupState
+
+val filterState = rememberMochiChipGroupState<TaskFilter>()
+MochiChipGroup(
+    items = persistentListOf(
+        MochiChipItem(TaskFilter.All, "全部"),
+        MochiChipItem(TaskFilter.Done, "已完成"),
+        MochiChipItem(TaskFilter.Todo, "待处理"),
+    ),
+    state = filterState,
+    wrap = true,
+    showCheck = true,
+)
+filterState.toggle(TaskFilter.Done)                  // 翻转单个值：选了就去掉，没选就加上
+filterState.selectAll(listOf(TaskFilter.Done, TaskFilter.Todo))  // 全选给定值（替换当前选中集合）
+filterState.clear()                                  // 清空全部选中
+
 // 带前置图标（16–18dp）
 MochiChip(
     label = "未读",
@@ -141,6 +159,32 @@ MochiRemovableChip(
 | `bleed` | `Dp` | `0.dp` | 横向滚动模式下向左右两侧外扩的视口出血宽度，向父布局报告的测量宽度保持不变 |
 | `chipColors` | `MochiChipColors` | `MochiChipDefaults.colors()` | 每张芯片共用的配色 |
 | `showCheck` | `Boolean` | `false` | 选中时是否在文字前画对勾（多选的默认画法） |
+
+### MochiChipGroup（状态版）与 `MochiChipGroupState`
+
+状态版便捷重载在 `MochiChip.kt` 尾部，选中集合和翻转都走状态对象，其余参数（`modifier` / `wrap` / `contentPadding` / `spacing` / `bleed` / `chipColors` / `showCheck`）和数据驱动版一致。
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `items` | `ImmutableList<MochiChipItem<T>>` | 必填 | 可选项，逐项渲染为芯片 |
+| `state` | `MochiChipGroupState<T>` | 必填 | 选中状态，用 `rememberMochiChipGroupState()` 创建 |
+| `modifier` | `Modifier` | `Modifier` | 修饰符；要整组读屏语义时在上面组合 `selectableGroup`（芯片本身已带切换状态） |
+| `wrap` | `Boolean` | `false` | 为 `false` 时单行横向滚动并附带越界回弹与边缘渐隐；为 `true` 时使用 `FlowRow` 自动折行（不滚动、无渐隐遮罩，`bleed` 不生效） |
+| `contentPadding` | `PaddingValues` | `PaddingValues(horizontal = 16.dp)` | 组内容区的内边距（默认左右 `16.dp`，与列表卡片外缘对齐） |
+| `spacing` | `Dp` | `MochiChipDefaults.Spacing` | 芯片之间的间距（默认 `8.dp`；折行模式下同时作用于水平与垂直间距） |
+| `bleed` | `Dp` | `0.dp` | 横向滚动模式下向左右两侧外扩的视口出血宽度，向父布局报告的测量宽度保持不变 |
+| `chipColors` | `MochiChipColors` | `MochiChipDefaults.colors()` | 每张芯片共用的配色 |
+| `showCheck` | `Boolean` | `false` | 选中时是否在文字前画对勾（多选的默认画法） |
+
+`MochiChipGroupState(initial)` 的 `selectedValues` 是当前选中的业务值集合（`ImmutableSet<T>`）：
+
+| 成员 | 说明 |
+|---|---|
+| `toggle(value)` | 翻转单个值：选了就去掉，没选就加上 |
+| `selectAll(values)` | 全选给定值（替换当前选中集合） |
+| `clear()` | 清空全部选中 |
+
+`rememberMochiChipGroupState(initial = persistentSetOf())` 默认用 `MochiChipGroupState.autoSaver()` 跨重建保存：把集合存为 `List`、恢复为持久集合，要求元素类型是 Android Bundle 能保存的类型；恢复按值相等匹配，不是按下标。自定义类型用 `MochiChipGroupState.saver(save, restore)` 工厂提供存取转换（比如转成 `name` 的 `List`）后，把得到的 Saver 传给 `rememberSaveable(saver = ...)` 创建状态。
 
 ### MochiChipItem
 

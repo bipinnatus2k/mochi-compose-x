@@ -73,6 +73,35 @@ MochiCheckbox(
 
 When the entire row is clickable, pass `onCheckedChange = null` and handle the click on the row so the label and check circle share a single hit target.
 
+### MochiCheckbox tri-state overload (`ToggleableState`)
+
+For a half-checked state (such as a select-all checkbox showing partial selection), use the tri-state overload: `checked` and `onCheckedChange` take `ToggleableState`, while the remaining parameters (`modifier` / `enabled` / `colors`) match the Boolean overload. The tap cycle is `On → Off`, `Off → On`, `Indeterminate → On`, following the Material tri-state convention; the reported `toggleableState` semantics value is the incoming `ToggleableState` unchanged.
+
+```kotlin
+import androidx.compose.ui.state.ToggleableState
+
+var selectAllState by remember { mutableStateOf(ToggleableState.Indeterminate) }
+
+MochiCheckbox(
+    checked = selectAllState,
+    onCheckedChange = { selectAllState = it },
+)
+```
+
+The indeterminate state (animation target `0.5`) reuses the existing progress interpolation: for `0 < p < 1` it draws a translucent disc and clips the checkmark path to the clamped fraction, so at rest it shows as a translucent disc plus a half-drawn checkmark, with no new drawing branch. While converging to or away from half-checked, a briefly half-drawn checkmark interpolation is visible — the same interpolation the two-state animation already produces.
+
+Semantics contract: when `onCheckedChange` is `null`, the control still reports `Role.Checkbox` and `toggleableState` but carries no click action (display only, no tap or pointer handling), matching `MochiSwitch` — null means "not interactive", not "no state". In whole-row-clickable scenes where the parent row owns the tap and accessibility state, this control is display-only so screen readers announce the parent row's single report; do not report `toggleableState` from both the row and the checkbox, or the state gets announced twice.
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `checked` | `ToggleableState` | Required | Current state: `On` / `Off` / `Indeterminate` (half-checked animation target `0.5`) |
+| `onCheckedChange` | `((ToggleableState) -> Unit)?` | Required | Callback invoked on toggle; cycle is `On → Off`, `Off → On`, `Indeterminate → On`. Pass `null` for display only (role and state still reported, no click); click handling goes to the enclosing row |
+| `modifier` | `Modifier` | `Modifier` | Modifier applied to the checkbox |
+| `enabled` | `Boolean` | `true` | Whether the checkbox is interactive; lowers alpha to `0.4f`, ignores taps, and additionally marks disabled semantics when `false` |
+| `colors` | `MochiCheckboxColors` | `MochiCheckboxDefaults.colors()` | Checked disc (`checked`), checkmark (`checkmark`), and unchecked ring (`ring`) colors |
+
+The Boolean overload is kept and not deprecated; it forwards into the tri-state overload (`ToggleableState(checked)` in, `value == ToggleableState.On` out), so two-state scenes can keep using the Boolean signature above.
+
 ### MochiCheckbox parameters
 
 | Parameter | Type | Default | Description |

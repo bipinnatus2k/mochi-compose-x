@@ -476,3 +476,38 @@ private val CheckVector: ImageVector by lazy {
         strokeLineJoin = StrokeJoin.Round,
     ).build()
 }
+
+/**
+ * 多选芯片组（状态版）：选中集合和翻转都走 [state]，其余参数和数据驱动版 [MochiChipGroup] 一致。
+ *
+ * @param state 选中状态，用 [rememberMochiChipGroupState] 创建
+ * @param items 可选项，逐项渲染
+ * @param chipColors 每张芯片的配色
+ * @param showCheck 选中时是否在文字前画对勾（多选的默认画法）
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+public fun <T> MochiChipGroup(
+    items: ImmutableList<MochiChipItem<T>>,
+    state: MochiChipGroupState<T>,
+    modifier: Modifier = Modifier,
+    wrap: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
+    spacing: Dp = MochiChipDefaults.Spacing,
+    bleed: Dp = 0.dp,
+    chipColors: MochiChipColors = MochiChipDefaults.colors(),
+    showCheck: Boolean = false,
+) {
+    MochiChipGroup(
+        items = items,
+        selectedValues = state.selectedValues,
+        onSelectionChange = { next -> state.selectedValues = next },
+        modifier = modifier,
+        wrap = wrap,
+        contentPadding = contentPadding,
+        spacing = spacing,
+        bleed = bleed,
+        chipColors = chipColors,
+        showCheck = showCheck,
+    )
+}

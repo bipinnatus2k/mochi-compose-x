@@ -41,6 +41,8 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -52,7 +54,9 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toPersistentSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import ui.feice.mochi.anim.MochiMotionTokens
@@ -134,6 +138,78 @@ public fun <T> MochiSegmentedControl(
 }
 
 /**
+ * 多选分段选择器：点一项把它在 [selectedValues] 里翻转（加入或取消）后回调 [onSelectionChange]，选中态完全由集合驱动。
+ *
+ * - 视觉取舍：轨道里仍然只有一块滑动的选中块（复用单选的 [TabBarState] 位置弹簧），它只跟随**最近一次加入选中集的那一项**；
+ *   其余已选段没有块，靠文字加粗 + [MochiSegmentedColors.selectedContent] 色与未选段区分（与单选的选中文字样式一致），
+ *   静态截图下已选多项可辨。取消选中时若取消的正是块所在项，块滑到集合里最靠后的一项；集合为空时块隐藏。
+ *   初始 / 外部改集时块停在集合的最后一项。让每个已选段各有一块静止的胶囊需要给每段各起一个位置弹簧，不在本次范围。
+ * - 交互：已选再点 = 取消选中（不是单选的防重复触发）。按住已选段拖到别的可用段松手 = 加入目标段，原段保持选中；
+ *   按住已选段不拖松手 = 取消自己。按住未选段时与单选一致（松手后块滑过去，表示加入）。
+ *   [MochiSegmentedItem.enabled] 为 false 的项点不到、滑动经过会跳过，同单选口径；整组可用 [enabled] 禁用。
+ * - 语义：逐项带 `toggleableState`（checked = 已选），代替单选版的 `selected` 属性。值不在 [items] 中的成员不画任何段，
+ *   但翻转回调会原样保留它们。
+ *
+ * @param selectedValues 当前选中的业务值集合
+ * @param onSelectionChange 翻转后的新集合
+ * @param overflow [MochiSegmentedItem.label] 溢出时的处理（固定宽度下文字放不下时省略）
+ */
+@Composable
+public fun <T> MochiMultiSegmentedControl(
+    selectedValues: ImmutableSet<T>,
+    onSelectionChange: (ImmutableSet<T>) -> Unit,
+    items: ImmutableList<MochiSegmentedItem<T>>,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: MochiSegmentedColors = MochiSegmentedDefaults.colors(),
+    behavior: MochiSegmentedBehavior = MochiSegmentedDefaults.behavior(),
+    overflow: TextOverflow = TextOverflow.Ellipsis,
+) {
+    // 块锚点（内部状态，不进公开签名）：最近一次加入的项下标；初值取集合里最靠后的一项
+    var anchorIndex by remember(items) {
+        mutableIntStateOf(items.indexOfLast { it.value in selectedValues })
+    }
+    // 外部把锚点项取消（如整集替换）时退到新集最后一项；锚点项仍在选中集里时保持不动（含手势中的暂态）
+    val anchorValue = items.getOrNull(anchorIndex)?.value
+    if (anchorValue == null || anchorValue !in selectedValues) {
+        val fallback = items.indexOfLast { it.value in selectedValues }
+        if (fallback != anchorIndex) {
+            SideEffect { anchorIndex = fallback }
+        }
+    }
+    val currentSelectedValues by rememberUpdatedState(selectedValues)
+    val currentOnSelectionChange by rememberUpdatedState(onSelectionChange)
+    val onToggle: (Int) -> Unit = { index ->
+        val item = items.getOrNull(index)
+        if (item != null) {
+            val value = item.value
+            val persistent = currentSelectedValues.toPersistentSet()
+            if (value in currentSelectedValues) {
+                currentOnSelectionChange(persistent.removing(value))
+            } else {
+                // 先记锚点再回调：块立刻朝新加入项滑，不必等父级改集后的重组
+                anchorIndex = index
+                currentOnSelectionChange(persistent.adding(value))
+            }
+        }
+    }
+    MochiSegmentedControlImpl(
+        selectedIndex = anchorIndex,
+        onSelect = onToggle,
+        items = items,
+        modifier = modifier,
+        enabled = enabled,
+        colors = colors,
+        behavior = behavior,
+        overflow = overflow,
+        selectedIndices = remember(items, selectedValues) {
+            items.indices.filterTo(mutableSetOf()) { items[it].value in selectedValues }
+        },
+        multiSelect = true,
+    )
+}
+
+/**
  * 下标版分段选择器。新代码请用带 [MochiSegmentedItem] 的泛型版：值不限于下标，还能逐项禁用、加图标和尾随内容。
  *
  * @param overflow 每项文字溢出时的处理
@@ -172,6 +248,8 @@ public fun MochiSegmentedControl(
 }
 
 // 泛型版与下标版共用的实现：selectedIndex 为 -1 表示没有选中项（选中块隐藏、不夹紧到 0）。
+// 多选时 selectedIndex 是「块锚点」（最近加入项），selectedIndices 给出全部已选段（画粗体字用）；
+// multiSelect 打开后 onSelect 语义变为「翻转该项」且语义属性换成 toggleableState。默认值保持单选行为不变。
 @Composable
 private fun MochiSegmentedControlImpl(
     selectedIndex: Int,
@@ -182,6 +260,8 @@ private fun MochiSegmentedControlImpl(
     behavior: MochiSegmentedBehavior,
     overflow: TextOverflow,
     modifier: Modifier = Modifier,
+    selectedIndices: Set<Int> = emptySet(),
+    multiSelect: Boolean = false,
 ) {
     val n = items.size
     if (n == 0) return
@@ -196,6 +276,10 @@ private fun MochiSegmentedControlImpl(
     val current by rememberUpdatedState(selectedIndex)
     val currentOnSelect by rememberUpdatedState(onSelect)
     val currentItems by rememberUpdatedState(items)
+    // 多选模式下的选中集（下标）、手势里「按在已选中锚点上拖走」落点与锚点是否已选
+    val currentSelectedIndices by rememberUpdatedState(selectedIndices)
+    val currentMultiSelect by rememberUpdatedState(multiSelect)
+    fun isChosen(i: Int): Boolean = if (multiSelect) i in selectedIndices else i == selectedIndex
     state.reduceMotion = reduce
     val glowSpec = MochiGlowDefaults.spec()
     val currentGlowSpec by rememberUpdatedState(glowSpec)
@@ -289,7 +373,8 @@ private fun MochiSegmentedControlImpl(
                     if (tg != null && tg.intensity > 0.01f) {
                         drawGlow(tg, Outline.Generic(tp), tg.center, intensityScale = 0.5f)
                     }
-                    // 没选任何一项时只画轨道（拖 thumb 时 current 也可能是 -1，照常画块跟手）
+                    // 没选任何一项时只画轨道（拖 thumb 时 current 也可能是 -1，照常画块跟手）；
+                    // 多选时锚点为 -1 即选集为空，同样只画轨道（正在拖锚点时照常画块跟手）
                     if (selectedIndex < 0 && !state.held) return@drawBehind
                     // 选中块的投影：和开关拇指同一档（contact）的软影，不是错开一层的实心影（那样边上是一道硬线）；
                     // 阴影色按拇指默认阴影色的浓度（22%）
@@ -321,6 +406,8 @@ private fun MochiSegmentedControlImpl(
                         val at = indexAt(down.position.x)
                         // 按在选中块上：拿起来拖；按在别的段上：松手再滑过去（iOS 的做法）
                         val onThumb = abs(at - state.pos) < 0.5f
+                        // 按住时抓起的那一段（多选松手落点判断用；单选不读）
+                        val grabbed = at.roundToInt().coerceIn(0, n - 1)
                         if (onThumb) down.consume()
                         val trackGlow = dims.obtainTrackGlow(currentGlowSpec, scope)
                         val trackR = MochiGlowDefaults.radius(Size(dims.width, currentHPx), this)
@@ -383,15 +470,36 @@ private fun MochiSegmentedControlImpl(
                                 thumbGlow?.markReleased()
                                 scope.launch { thumbGlow?.release() }
                                 scope.launch { lift.animateTo(1f, MochiMotionTokens.PressRelease) }
-                                if (released && target != current) currentOnSelect(target)
+                                if (released) {
+                                    if (currentMultiSelect) {
+                                        // 多选按住拖拽：拖到别的可用段 = 加入目标段（原段保持选中，块随之移动）；
+                                        // 原地松手（落点仍是自己）= 取消自己
+                                        if (target != grabbed) {
+                                            currentOnSelect(target)
+                                        } else if (grabbed in currentSelectedIndices) {
+                                            currentOnSelect(grabbed)
+                                            // 取消自己时先把块定位回原段，随后由父级新锚点接管
+                                            state.release(current)
+                                        }
+                                    } else if (target != current) {
+                                        currentOnSelect(target)
+                                    }
+                                }
                             }
                         }
                         if (!onThumb && released && !cancelledByScroll) {
                             // 手指还在轨道上才算点中（滑出去取消）
                             val inside = last.y in -currentHPx * 0.5f..currentHPx * 1.5f && last.x in 0f..dims.width
                             val target = indexAt(last.x).roundToInt().coerceIn(0, n - 1)
-                            // 点在禁用项上无效（不顺延到邻项），点已选中的项不重复触发
-                            if (inside && target != current && currentItems.getOrNull(target)?.enabled == true) {
+                            // 点在禁用项上无效（不顺延到邻项）；单选点已选中的项不重复触发，
+                            // 多选点已选中的项 = 取消选中（翻转，同一回调入口）
+                            val alreadyChosen =
+                                if (currentMultiSelect) target in currentSelectedIndices else target == current
+                            if (
+                                inside &&
+                                (currentMultiSelect || !alreadyChosen) &&
+                                currentItems.getOrNull(target)?.enabled == true
+                            ) {
                                 haptics.tick()
                                 currentOnSelect(target)
                             }
@@ -421,21 +529,31 @@ private fun MochiSegmentedControlImpl(
                             )
                             .semantics(mergeDescendants = true) {
                                 role = Role.Tab
-                                selected = i == selectedIndex
+                                if (multiSelect) {
+                                    // 多选逐项报勾选态（checked = 已选），代替单选的 selected
+                                    toggleableState = ToggleableState(isChosen(i))
+                                } else {
+                                    selected = i == selectedIndex
+                                }
                                 if (!enabled || !item.enabled) {
                                     disabled()
                                 } else {
                                     onClick {
-                                        // 与手势路径统一：已选中不重复触发
-                                        if (i != current) currentOnSelect(i)
-                                        true
+                                        // 与手势路径统一：单选已选中不重复触发；多选翻转（含取消自己）
+                                        if (!multiSelect && i == current) {
+                                            true
+                                        } else {
+                                            currentOnSelect(i)
+                                            true
+                                        }
                                     }
                                 }
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (!transitioning) {
-                            val isSelected = i == current
+                        // 多选时文字直接按选中集渲染（不跟块的位置交叉淡入淡出，块仍在轨道里滑动）
+                        if (multiSelect || !transitioning) {
+                            val isSelected = isChosen(i)
                             val contentColor = if (isSelected) colors.selectedContent else colors.content
                             if (item.icon == null && item.trailing == null) {
                                 Text(

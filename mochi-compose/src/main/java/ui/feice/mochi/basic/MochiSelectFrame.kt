@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -32,6 +33,7 @@ import ui.feice.mochi.effect.elastic.mochiPressDeform
 import ui.feice.mochi.shape.G2PathCache
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.shape.mochiBorder
+import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 
 /**
@@ -40,6 +42,9 @@ import ui.feice.mochi.theme.MochiTheme
  *
  * [content] 只是预览，收不到触摸（里面放真实控件也不会被点到）；常和 [MochiMiniature] 一起用，放一张缩小的真实界面。
  * 卡片下面配 [MochiSelectionCheck] 显示勾选状态，同一组卡片的选中只靠 [selected] 决定，无障碍读作单选项。
+ * 一组卡片要让读屏把它们读成一组单选时，在外层容器上加 [mochiSelectGroup]。
+ *
+ * 已选时再点击不会触发 [onClick]（内部拦截，与 MochiSegmentedControl 单选口径一致）。
  *
  * ```kotlin
  * Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -51,6 +56,7 @@ import ui.feice.mochi.theme.MochiTheme
  * }
  * ```
  * @param cornerRadius 外圈描边的圆角；里面预览的圆角按让出的缝同心缩小
+ * @param enabled 为 false 时整卡点不到（不触发 [onClick]、无按压形变），以 [MochiDefaults.DisabledAlpha] 变淡，无障碍读作禁用
  */
 @Composable
 public fun MochiSelectFrame(
@@ -58,6 +64,7 @@ public fun MochiSelectFrame(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     cornerRadius: Dp = MochiSelectFrameDefaults.CornerRadius,
+    enabled: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     // 选中时带回弹弹起来（和卡片弹出同一种手感），没选中的收小一点；状态仅在图层和绘制阶段读取，避免包裹的预览每帧重组
@@ -68,11 +75,12 @@ public fun MochiSelectFrame(
     val borderCache = remember { G2PathCache() }
     Box(
         modifier
-            .mochiPressDeform()
+            .then(if (enabled) Modifier.mochiPressDeform() else Modifier)
             .graphicsLayer {
                 val s = 0.95f + 0.05f * selState.value
                 scaleX = s
                 scaleY = s
+                if (!enabled) alpha = MochiDefaults.DisabledAlpha
             }
             // 连续圆角抗锯齿描边：没选中也有一圈细描边，选中时加粗并变成主色
             .drawWithContent {
@@ -102,7 +110,8 @@ public fun MochiSelectFrame(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 role = Role.RadioButton,
-                onClick = onClick,
+                enabled = enabled,
+                onClick = { if (!selected) onClick() },
             ),
         )
     }
@@ -136,3 +145,15 @@ public object MochiSelectFrameDefaults {
     /** [MochiSelectionCheck] 的直径 */
     public val CheckSize: Dp = 24.dp
 }
+
+/**
+ * 一组选择卡片的外层容器加此修饰，读屏把它们读成一组单选：子项用 [MochiSelectFrame]（带 RadioButton 角色和选中态），容器加本修饰即可，不必直接用 Compose 的 selectableGroup。
+ *
+ * ```kotlin
+ * Row(Modifier.mochiSelectGroup()) {
+ *     MochiSelectFrame(light, onClick = { mode = Mode.Light }) { … }
+ *     MochiSelectFrame(dark, onClick = { mode = Mode.Dark }) { … }
+ * }
+ * ```
+ */
+public fun Modifier.mochiSelectGroup(): Modifier = selectableGroup()

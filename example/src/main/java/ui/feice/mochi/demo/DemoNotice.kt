@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiCheckbox
@@ -55,7 +56,11 @@ internal fun DemoNotice(appearance: DemoAppearance) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MochiCheckbox(dontShow, onCheckedChange = null)
+            MochiCheckbox(
+                dontShow,
+                onCheckedChange = null,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
             Text("不再提示", style = MochiTheme.textStyles.body, color = MochiTheme.colorScheme.onSurface)
         }
     }

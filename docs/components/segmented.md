@@ -62,6 +62,49 @@ MochiSegmentedControl(
 )
 ```
 
+### Multi-select: `MochiMultiSegmentedControl`
+
+Tapping a segment flips its business value in the selected set (add or remove) and reports the new set, with selection driven entirely by the set — no per-item wiring. Tapping an already-selected segment deselects it; this is not the single-select guard against re-firing. Holding a selected segment and dragging to another enabled segment adds the target while keeping the original selected; holding a selected segment and releasing in place deselects itself. Holding an unselected segment behaves like single-select (the thumb slides over on release, signaling the add).
+
+```kotlin
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.collections.immutable.persistentSetOf
+import ui.feice.mochi.basic.MochiMultiSegmentedControl
+
+var pickedRanges by remember { mutableStateOf(persistentSetOf<Range>()) }
+
+MochiMultiSegmentedControl(
+    selectedValues = pickedRanges,
+    onSelectionChange = { pickedRanges = it },
+    items = rangeItems,
+    modifier = Modifier.fillMaxWidth(),
+)
+```
+
+- **Per-item semantics**: Each item carries `toggleableState` (checked = selected) instead of the single-select `selected` property. Members of the set that are not in `items` draw no segment, but flip callbacks preserve them unchanged. Items with `MochiSegmentedItem.enabled = false` cannot be tapped and scrubbing skips them, same as single-select; disable the whole group with `enabled`.
+- **Visual trade-off**: The track still holds a single sliding thumb (reusing the single-select position spring), and it follows only the most recently added item. Other selected segments have no thumb and are distinguished by bold text plus `MochiSegmentedColors.selectedContent`, so multiple selections remain readable in a static screenshot. Deselecting the thumb's item slides the thumb to the last item in the set, and an empty set hides the thumb. On first composition or an external set change the thumb rests on the last item of the set. Giving every selected segment its own resting capsule would need one position spring per segment, which is out of scope here.
+
+### Selection state: `MochiSegmentedState`
+
+When handling `selected` / `onValueChange` yourself is unnecessary overhead, hold the value in a state object and pass it to the state-based `MochiSegmentedControl(state = ..., items = ...)`; every other parameter matches the data-driven overload. The state-based convenience overload lives in `MochiSelectionState.kt`, in the same `ui.feice.mochi.basic` package.
+
+```kotlin
+import ui.feice.mochi.basic.MochiSegmentedControl
+import ui.feice.mochi.basic.rememberMochiSegmentedState
+
+val state = rememberMochiSegmentedState(initial = Range.Week)
+
+MochiSegmentedControl(
+    state = state,
+    items = rangeItems,
+    modifier = Modifier.fillMaxWidth(),
+)
+```
+
+- `state.selected` is the current business value; `null` means nothing is selected. A value absent from `items` (`null` or no equal item) selects no segment, matching the data-driven overload — it never clamps to the first item.
+- `rememberMochiSegmentedState(initial)` saves by default with `MochiSegmentedState.autoSaver()` (surviving rotation and state restoration), which requires the value type to be an Android Bundle-savable type (String, Int, Long, Boolean, Float and savable collections, or Parcelable). Restoration matches by value equality, not by index, so reordering `items` keeps the same item selected.
+- For custom types (such as enums), build a saver with the `MochiSegmentedState.saver(save, restore)` factory (for example converting an enum to its `name`) and create the state via `rememberSaveable(saver = ...)`.
+
 ## Parameters
 
 ### MochiSegmentedControl (generic, recommended)
@@ -76,6 +119,37 @@ MochiSegmentedControl(
 | `colors` | `MochiSegmentedColors` | `MochiSegmentedDefaults.colors()` | Track, thumb, selected label, unselected label, and thumb shadow colors |
 | `behavior` | `MochiSegmentedBehavior` | `MochiSegmentedDefaults.behavior()` | Height, segment padding, jelly stretch, trailing lag, press scale, and haptic profile |
 | `overflow` | `TextOverflow` | `TextOverflow.Ellipsis` | How label overflow is handled (ellipsizes at fixed width) |
+
+### MochiMultiSegmentedControl (multi-select)
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `selectedValues` | `ImmutableSet<T>` | Required | Currently selected business values; set members absent from `items` draw no segment but are preserved by flip callbacks |
+| `onSelectionChange` | `(ImmutableSet<T>) -> Unit` | Required | Invoked with the new set after a tap flips one value (add or remove); tapping a selected segment deselects it rather than being ignored |
+| `items` | `ImmutableList<MochiSegmentedItem<T>>` | Required | Segment items (value and label; see `MochiSegmentedItem` below) |
+| `modifier` | `Modifier` | `Modifier` | Modifier applied to the control |
+| `enabled` | `Boolean` | `true` | Controls the enabled state; lowers overall alpha to `0.38f` and disables pointer input when `false` |
+| `colors` | `MochiSegmentedColors` | `MochiSegmentedDefaults.colors()` | Track, thumb, selected label, unselected label, and thumb shadow colors |
+| `behavior` | `MochiSegmentedBehavior` | `MochiSegmentedDefaults.behavior()` | Height, segment padding, jelly stretch, trailing lag, press scale, and haptic profile |
+| `overflow` | `TextOverflow` | `TextOverflow.Ellipsis` | How label overflow is handled (ellipsizes at fixed width) |
+
+See Multi-select above for per-item semantics and the visual trade-off: each item carries `toggleableState` (checked = selected), and the lone sliding thumb follows only the most recently added item.
+
+### MochiSegmentedControl (state-based) and `MochiSegmentedState`
+
+The state-based convenience overload lives in `MochiSelectionState.kt`, in the same `ui.feice.mochi.basic` package: selection and its callback both go through `state`, and every other parameter (`modifier` / `enabled` / `colors` / `behavior` / `overflow`) matches the data-driven overload.
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `state` | `MochiSegmentedState<T>` | Required | Selection state, created with `rememberMochiSegmentedState()` |
+| `items` | `ImmutableList<MochiSegmentedItem<T>>` | Required | Segment items (value and label; see `MochiSegmentedItem` below) |
+| `modifier` | `Modifier` | `Modifier` | Modifier applied to the control |
+| `enabled` | `Boolean` | `true` | Controls the enabled state; lowers overall alpha to `0.38f` and disables pointer input when `false` |
+| `colors` | `MochiSegmentedColors` | `MochiSegmentedDefaults.colors()` | Track, thumb, selected label, unselected label, and thumb shadow colors |
+| `behavior` | `MochiSegmentedBehavior` | `MochiSegmentedDefaults.behavior()` | Height, segment padding, jelly stretch, trailing lag, press scale, and haptic profile |
+| `overflow` | `TextOverflow` | `TextOverflow.Ellipsis` | How label overflow is handled (ellipsizes at fixed width) |
+
+`MochiSegmentedState(initial)` exposes `selected`, the current business value (`null` means nothing is selected). `rememberMochiSegmentedState(initial = null)` saves across rebuilds by default with `MochiSegmentedState.autoSaver()`, which requires an Android Bundle-savable value type and restores by value equality rather than index; for custom types, build a saver with `MochiSegmentedState.saver(save, restore)` and pass it to `rememberSaveable(saver = ...)`.
 
 ### MochiSegmentedItem
 

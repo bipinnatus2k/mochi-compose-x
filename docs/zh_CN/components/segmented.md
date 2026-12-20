@@ -62,6 +62,49 @@ MochiSegmentedControl(
 )
 ```
 
+### 多选：`MochiMultiSegmentedControl`
+
+点一项就把它的业务值在选中集里翻转（加入或取消）后回调新集合，选中态完全由集合驱动，不用再逐项接线。已选再点是取消选中，不是单选版那种防重复触发；按住已选段拖到别的可用段松手是加入目标段、原段保持选中，按住已选段不拖松手则是取消自己，按住未选段时与单选一致（松手后块滑过去表示加入）。
+
+```kotlin
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.collections.immutable.persistentSetOf
+import ui.feice.mochi.basic.MochiMultiSegmentedControl
+
+var pickedRanges by remember { mutableStateOf(persistentSetOf<Range>()) }
+
+MochiMultiSegmentedControl(
+    selectedValues = pickedRanges,
+    onSelectionChange = { pickedRanges = it },
+    items = rangeItems,
+    modifier = Modifier.fillMaxWidth(),
+)
+```
+
+- **逐项语义**：每项带 `toggleableState`（checked = 已选），代替单选版的 `selected` 属性。值不在 `items` 中的成员不画任何段，但翻转回调会原样保留它们。`MochiSegmentedItem.enabled` 为 `false` 的项点不到、滑动经过会跳过，同单选口径；整组可用 `enabled` 禁用。
+- **视觉取舍**：轨道里仍然只有一块滑动的选中块（复用单选的位置弹簧），它只跟随最近一次加入选中集的那一项；其余已选段没有块，靠文字加粗 + `MochiSegmentedColors.selectedContent` 色与未选段区分，静态截图下已选多项可辨。取消选中时若取消的正是块所在项，块滑到集合里最靠后的一项；集合为空时块隐藏。初始 / 外部改集时块停在集合的最后一项。让每个已选段各有一块静止的胶囊需要给每段各起一个位置弹簧，不在本次范围。
+
+### 选择状态：`MochiSegmentedState`
+
+不想自己维护 `selected` / `onValueChange` 时可以用状态类持有选中值，再把状态传给状态版 `MochiSegmentedControl(state = ..., items = ...)`，其余参数和数据驱动版一致。状态版便捷重载位于 `MochiSelectionState.kt`，与控件同在 `ui.feice.mochi.basic` 包。
+
+```kotlin
+import ui.feice.mochi.basic.MochiSegmentedControl
+import ui.feice.mochi.basic.rememberMochiSegmentedState
+
+val state = rememberMochiSegmentedState(initial = Range.Week)
+
+MochiSegmentedControl(
+    state = state,
+    items = rangeItems,
+    modifier = Modifier.fillMaxWidth(),
+)
+```
+
+- `state.selected` 是当前选中的业务值，`null` 表示没选中任何一项。不在 `items` 里（`null` 或没有值相等的项）时不选中任何一段，和数据驱动版语义一致，不会夹紧到第一项。
+- `rememberMochiSegmentedState(initial)` 默认用 `MochiSegmentedState.autoSaver()` 保存（旋转屏幕、恢复状态后仍在），要求值类型是 Android Bundle 能保存的类型（String、Int、Long、Boolean、Float 等基本类型及其可保存集合，或 Parcelable 类型）；恢复按值相等匹配，不是按下标，重排 `items` 后仍选中原来的那一项。
+- 自定义类型（比如枚举）用 `MochiSegmentedState.saver(save, restore)` 工厂提供存取转换（比如枚举转成 `name`），把得到的 Saver 传给 `rememberSaveable(saver = ...)` 创建状态。
+
 ## 参数
 
 ### MochiSegmentedControl（泛型版，推荐）
@@ -76,6 +119,37 @@ MochiSegmentedControl(
 | `colors` | `MochiSegmentedColors` | `MochiSegmentedDefaults.colors()` | 轨道、滑块、选中文字、未选中文字与滑块投影配色 |
 | `behavior` | `MochiSegmentedBehavior` | `MochiSegmentedDefaults.behavior()` | 高度、文字左右内边距、果冻拉伸、拖尾系数、按压放大与触感反馈配置 |
 | `overflow` | `TextOverflow` | `TextOverflow.Ellipsis` | 每项文字溢出时的处理（固定宽度下文字放不下时省略） |
+
+### MochiMultiSegmentedControl（多选版）
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `selectedValues` | `ImmutableSet<T>` | 必填 | 当前选中的业务值集合；值不在 `items` 中的成员不画任何段，但翻转回调会原样保留它们 |
+| `onSelectionChange` | `(ImmutableSet<T>) -> Unit` | 必填 | 点一项翻转（加入或取消）后的新集合回调；已选再点是取消选中，不防重复触发 |
+| `items` | `ImmutableList<MochiSegmentedItem<T>>` | 必填 | 各段项列表（值与文案见下方 `MochiSegmentedItem`） |
+| `modifier` | `Modifier` | `Modifier` | 修饰符 |
+| `enabled` | `Boolean` | `true` | 是否可用；为 `false` 时整体不透明度降至 `0.38f` 并关闭手势输入 |
+| `colors` | `MochiSegmentedColors` | `MochiSegmentedDefaults.colors()` | 轨道、滑块、选中文字、未选中文字与滑块投影配色 |
+| `behavior` | `MochiSegmentedBehavior` | `MochiSegmentedDefaults.behavior()` | 高度、文字左右内边距、果冻拉伸、拖尾系数、按压放大与触感反馈配置 |
+| `overflow` | `TextOverflow` | `TextOverflow.Ellipsis` | 每项文字溢出时的处理（固定宽度下文字放不下时省略） |
+
+多选的逐项语义与视觉取舍见上方「多选」小节；逐项带 `toggleableState`（checked = 已选），轨道里只有一块跟随最近加入项的滑动选中块。
+
+### MochiSegmentedControl（状态版）与 `MochiSegmentedState`
+
+状态版便捷重载位于 `MochiSelectionState.kt`，同在 `ui.feice.mochi.basic` 包：选中值和回调都走 `state`，其余参数（`modifier` / `enabled` / `colors` / `behavior` / `overflow`）和数据驱动版一致。
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `state` | `MochiSegmentedState<T>` | 必填 | 选中状态，用 `rememberMochiSegmentedState()` 创建 |
+| `items` | `ImmutableList<MochiSegmentedItem<T>>` | 必填 | 各段项列表（值与文案见下方 `MochiSegmentedItem`） |
+| `modifier` | `Modifier` | `Modifier` | 修饰符 |
+| `enabled` | `Boolean` | `true` | 是否可用；为 `false` 时整体不透明度降至 `0.38f` 并关闭手势输入 |
+| `colors` | `MochiSegmentedColors` | `MochiSegmentedDefaults.colors()` | 轨道、滑块、选中文字、未选中文字与滑块投影配色 |
+| `behavior` | `MochiSegmentedBehavior` | `MochiSegmentedDefaults.behavior()` | 高度、文字左右内边距、果冻拉伸、拖尾系数、按压放大与触感反馈配置 |
+| `overflow` | `TextOverflow` | `TextOverflow.Ellipsis` | 每项文字溢出时的处理（固定宽度下文字放不下时省略） |
+
+`MochiSegmentedState(initial)` 的 `selected` 是当前选中的业务值（`null` 表示没选中任何一项）。`rememberMochiSegmentedState(initial = null)` 默认用 `MochiSegmentedState.autoSaver()` 跨重建保存，要求值类型是 Android Bundle 能保存的类型，恢复按值相等匹配而不是按下标；自定义类型用 `MochiSegmentedState.saver(save, restore)` 工厂自配 Saver 后传给 `rememberSaveable(saver = ...)`。
 
 ### MochiSegmentedItem
 

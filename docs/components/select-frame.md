@@ -62,7 +62,19 @@ Single-choice preview card frame. Covers its children with a top-level `selectab
 | `onClick` | `() -> Unit` | Required | Callback invoked when the card is tapped. |
 | `modifier` | `Modifier` | `Modifier` | Modifier applied to the outer frame (typically sets width and aspect ratio). |
 | `cornerRadius` | `Dp` | `MochiSelectFrameDefaults.CornerRadius` | Continuous corner radius of the outer border; the inner preview clips concentrically to `cornerRadius - Gap`. |
+| `enabled` | `Boolean` | `true` | When `false`, the whole card ignores taps (no `onClick`, no press deformation), fades by `MochiDefaults.DisabledAlpha`, and is announced as disabled. |
 | `content` | `@Composable () -> Unit` | Required | Preview content rendered inside the inset frame. |
+
+Tapping the already-selected card does not fire `onClick` (intercepted internally, matching `MochiSegmentedControl` single-select behavior). To have screen readers announce a set of cards as one radio group, add `mochiSelectGroup()` to the enclosing container (it wraps `selectableGroup()`; each card already carries the radio role and selected state):
+
+```kotlin
+import ui.feice.mochi.basic.mochiSelectGroup
+
+Row(Modifier.mochiSelectGroup()) {
+    MochiSelectFrame(light, onClick = { mode = Mode.Light }) { … }
+    MochiSelectFrame(dark, onClick = { mode = Mode.Dark }) { … }
+}
+```
 
 ### `MochiSelectionCheck`
 

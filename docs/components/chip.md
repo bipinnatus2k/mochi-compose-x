@@ -73,6 +73,25 @@ MochiChipGroup(
     showCheck = true,
 )
 
+// State-based multi-select: selection and flipping go through the state object,
+// no selectedValues / onSelectionChange wiring needed
+import ui.feice.mochi.basic.rememberMochiChipGroupState
+
+val filterState = rememberMochiChipGroupState<TaskFilter>()
+MochiChipGroup(
+    items = persistentListOf(
+        MochiChipItem(TaskFilter.All, "All"),
+        MochiChipItem(TaskFilter.Done, "Completed"),
+        MochiChipItem(TaskFilter.Todo, "Pending"),
+    ),
+    state = filterState,
+    wrap = true,
+    showCheck = true,
+)
+filterState.toggle(TaskFilter.Done)                        // Flip one value: selected removes it, unselected adds it
+filterState.selectAll(listOf(TaskFilter.Done, TaskFilter.Todo))  // Select the given values (replaces the current set)
+filterState.clear()                                        // Clear every selection
+
 // Leading icon (16–18dp)
 MochiChip(
     label = "Unread",
@@ -142,6 +161,32 @@ Each item renders into a `MochiChip`; tapping one flips its value in `selectedVa
 | `bleed` | `Dp` | `0.dp` | Horizontal viewport extension on each side in scroll mode without changing the width reported to the parent layout |
 | `chipColors` | `MochiChipColors` | `MochiChipDefaults.colors()` | Colors shared by every chip |
 | `showCheck` | `Boolean` | `false` | Draws a checkmark before the label while selected (the default multi-select style) |
+
+### MochiChipGroup (state-based) and `MochiChipGroupState`
+
+The state-based convenience overload sits at the tail of `MochiChip.kt`: selection and flipping go through the state object, while every other parameter (`modifier` / `wrap` / `contentPadding` / `spacing` / `bleed` / `chipColors` / `showCheck`) matches the data-driven overload.
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `items` | `ImmutableList<MochiChipItem<T>>` | Required | Options rendered one chip each |
+| `state` | `MochiChipGroupState<T>` | Required | Selection state, created with `rememberMochiChipGroupState()` |
+| `modifier` | `Modifier` | `Modifier` | Modifier applied to the group; combine `selectableGroup` on it for grouped accessibility semantics (chips already carry toggleable state) |
+| `wrap` | `Boolean` | `false` | Scrolls horizontally in a single row with elastic overscroll and edge fade when `false`; wraps across lines in a `FlowRow` without scrolling or fade masks when `true` (`bleed` is ignored) |
+| `contentPadding` | `PaddingValues` | `PaddingValues(horizontal = 16.dp)` | Padding around the row or flow content (`16.dp` horizontal by default, aligned with list cards) |
+| `spacing` | `Dp` | `MochiChipDefaults.Spacing` | Spacing between chips (`8.dp` by default; applies both horizontally and vertically when `wrap = true`) |
+| `bleed` | `Dp` | `0.dp` | Horizontal viewport extension on each side in scroll mode without changing the width reported to the parent layout |
+| `chipColors` | `MochiChipColors` | `MochiChipDefaults.colors()` | Colors shared by every chip |
+| `showCheck` | `Boolean` | `false` | Draws a checkmark before the label while selected (the default multi-select style) |
+
+`MochiChipGroupState(initial)` exposes `selectedValues`, the current business values (`ImmutableSet<T>`):
+
+| Member | Description |
+|---|---|
+| `toggle(value)` | Flips one value: removes it when selected, adds it when not |
+| `selectAll(values)` | Selects the given values (replacing the current set) |
+| `clear()` | Clears every selection |
+
+`rememberMochiChipGroupState(initial = persistentSetOf())` saves across rebuilds by default with `MochiChipGroupState.autoSaver()`: the set is stored as a `List` and restored as a persistent set, which requires element types to be Android Bundle-savable; restoration matches by value equality, not by index. For custom types, build a saver with the `MochiChipGroupState.saver(save, restore)` factory (for example into a `List` of `name`s) and create the state via `rememberSaveable(saver = ...)`.
 
 ### MochiChipItem
 

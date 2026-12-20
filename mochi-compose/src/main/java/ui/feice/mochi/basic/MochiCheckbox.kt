@@ -62,8 +62,14 @@ public object MochiCheckboxDefaults {
 /**
  * iOS 式圆形勾选圈：没勾是一圈细线；勾上时实心圆从小长大，对勾一笔画出来，轻震一下。
  *
- * [onCheckedChange] 为 null 时只负责显示——整行可点的场景（「不再提示」这类）把点击交给行本身，
- * 让文字和勾选圈一起成为点击区域。
+ * [onCheckedChange] 为 null 时只负责显示（不接点击和指针），但语义仍照常上报
+ * （[Role.Checkbox] + [toggleableState]）；[enabled] 为 false 时额外标记 disabled。
+ * 这与 [MochiSwitch] 的口径一致：null 只表示「不可交互」，不表示「没有状态」。
+ *
+ * 整行可点的场景（例如“不再提示”这类）把点击交给行本身：父行用 selectable/toggleable
+ * 承担点击和无障碍状态，本控件传 [onCheckedChange] = null，只负责显示，让文字和勾选圈
+ * 一起成为点击区域。此时状态只应由父行上报一遍，不要让父行和本控件同时上报
+ * toggleableState，以免在读屏里出现两个勾选状态。
  */
 @Composable
 public fun MochiCheckbox(
@@ -73,45 +79,81 @@ public fun MochiCheckbox(
     enabled: Boolean = true,
     colors: MochiCheckboxColors = MochiCheckboxDefaults.colors(),
 ) {
+    MochiCheckbox(
+        checked = ToggleableState(checked),
+        onCheckedChange = onCheckedChange?.let { callback ->
+            { value: ToggleableState -> callback(value == ToggleableState.On) }
+        },
+        modifier = modifier,
+        enabled = enabled,
+        colors = colors,
+    )
+}
+
+/**
+ * 三态版本：[ToggleableState.Indeterminate] 显示为半填充（动画目标 0.5）。
+ *
+ * 点击循环为 On -> Off、Off -> On、Indeterminate -> On，与 Material 三态惯例一致；
+ * 三态只是增量能力，[MochiCheckbox] 的 Boolean 版仍保留并转发到这里。
+ *
+ * 半选画法直接复用现行 progress 插值：动画在 0<p<1 时画半透明实心圆，并按 clamped
+ * 比例截取对勾路径，所以稳定在 0.5 时最终是半透明圆加半截对勾，不新增绘制分支。
+ * 因此从 On/Off 收敛到半选或离开半选的过程中，会短暂看到半截对勾的插值，
+ * 这是和二态勾选动画同一套插值结果。
+ *
+ * [onCheckedChange] 为 null 的语义与 Boolean 版一致：只显示、不接点击，
+ * 但仍上报 [toggleableState]；行点击场景下由父行承担无障碍状态时，
+ * 本控件只做显示即可。细节见 Boolean 版的 KDoc。
+ */
+@Composable
+public fun MochiCheckbox(
+    checked: ToggleableState,
+    onCheckedChange: ((ToggleableState) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: MochiCheckboxColors = MochiCheckboxDefaults.colors(),
+) {
     val haptics = rememberMochiHaptics()
-    val progressState = animateFloatAsState(if (checked) 1f else 0f, MochiMotionTokens.Settle, label = "check")
+    val progressTarget = when (checked) {
+        ToggleableState.On -> 1f
+        ToggleableState.Off -> 0f
+        ToggleableState.Indeterminate -> 0.5f
+    }
+    val progressState = animateFloatAsState(progressTarget, MochiMotionTokens.Settle, label = "check")
     val currentChecked by rememberUpdatedState(checked)
     val currentOnChange by rememberUpdatedState(onCheckedChange)
     val interactive = onCheckedChange != null
+    val nextChecked = when (currentChecked) {
+        ToggleableState.On -> ToggleableState.Off
+        ToggleableState.Off, ToggleableState.Indeterminate -> ToggleableState.On
+    }
     MochiCheckCircle(
         progress = { progressState.value },
         colors = colors,
         modifier = modifier
+            .semantics {
+                role = Role.Checkbox
+                toggleableState = checked
+                if (!enabled) {
+                    disabled()
+                } else if (interactive) {
+                    onClick {
+                        haptics.confirm()
+                        currentOnChange?.invoke(nextChecked)
+                        true
+                    }
+                }
+            }
             .then(
-                if (!interactive) {
-                    Modifier
+                if (interactive && enabled) {
+                    Modifier.mochiPointerInput(Unit) {
+                        detectTapGestures {
+                            haptics.confirm()
+                            currentOnChange?.invoke(nextChecked)
+                        }
+                    }
                 } else {
                     Modifier
-                        .semantics {
-                            role = Role.Checkbox
-                            toggleableState = ToggleableState(checked)
-                            if (!enabled) {
-                                disabled()
-                            } else {
-                                onClick {
-                                    haptics.confirm()
-                                    currentOnChange?.invoke(!currentChecked)
-                                    true
-                                }
-                            }
-                        }
-                        .then(
-                            if (enabled) {
-                                Modifier.mochiPointerInput(Unit) {
-                                    detectTapGestures {
-                                        haptics.confirm()
-                                        currentOnChange?.invoke(!currentChecked)
-                                    }
-                                }
-                            } else {
-                                Modifier
-                            },
-                        )
                 },
             )
             .then(if (enabled) Modifier else Modifier.alpha(MochiDefaults.DisabledAlpha)),
