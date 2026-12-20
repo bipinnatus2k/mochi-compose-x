@@ -12,12 +12,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.snapshots.SnapshotStateMap
@@ -206,11 +208,60 @@ public fun MochiSelectableRow(
     )
 }
 
+/** 菜单式选择行的一项选项：[value] 是业务值，[label] 是行尾胶囊和下拉里显示的文字 */
+@Immutable
+public class MochiListPickerOption<T>(public val value: T, public val label: String)
+
+/**
+ * 菜单式选择行（iOS 的 Picker .menu）：行尾是一个灰色胶囊（当前值 + 上下双箭头），它就是一个 [MochiDropdown]——
+ * 按下放大发光、胶囊颜色融进面板、按住直接滑选，和选择列表完全一样；选中项带对勾，选完后胶囊里的值模糊替换。
+ * 触发者只有这个胶囊：行本身不再另画一层按下高亮，免得两套反馈叠在一起、高亮位置和真正的按钮对不上。
+ *
+ * @param selected 当前选中的业务值（[MochiListPickerOption.value]）；null 或不在 [options] 里时胶囊文字为空
+ * @param options 可选项；选中项按 [selected] 找，找不到就按没选中算
+ */
+@Composable
+public fun <T> MochiListPickerRow(
+    title: String,
+    selected: T?,
+    onValueChange: (T) -> Unit,
+    options: ImmutableList<MochiListPickerOption<T>>,
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    colors: MochiListColors = MochiListDefaults.colors(),
+    leadingStyle: MochiListLeadingStyle = MochiListLeadingStyle.Tile,
+    titleTrailing: (@Composable () -> Unit)? = null,
+) {
+    val selectedIndex = options.indexOfFirst { it.value == selected }
+    @Suppress("DEPRECATION")
+    MochiListPickerRow(
+        title = title,
+        options = options.map { it.label }.toImmutableList(),
+        selectedIndex = selectedIndex,
+        onSelect = { onValueChange(options[it].value) },
+        modifier = modifier,
+        leading = leading,
+        enabled = enabled,
+        colors = colors,
+        leadingStyle = leadingStyle,
+        titleTrailing = titleTrailing,
+    )
+}
+
 /**
  * 菜单式选择行（iOS 的 Picker .menu）：行尾是一个灰色胶囊（当前值 + 上下双箭头），它就是一个 [MochiDropdown]——
  * 按下放大发光、胶囊颜色融进面板、按住直接滑选，和选择列表完全一样；选中项带对勾，选完后胶囊里的值模糊替换。
  * 触发者只有这个胶囊：行本身不再另画一层按下高亮，免得两套反馈叠在一起、高亮位置和真正的按钮对不上。
  */
+@Deprecated(
+    "下标式的选项和选中态改用泛型重载：MochiListPickerRow(title, selected, onValueChange, options)",
+    ReplaceWith(
+        "MochiListPickerRow(title, selected, onValueChange, options)",
+        "ui.feice.mochi.list.MochiListPickerRow",
+        "ui.feice.mochi.list.MochiListPickerOption",
+    ),
+)
 @Composable
 public fun MochiListPickerRow(
     title: String,
@@ -224,7 +275,7 @@ public fun MochiListPickerRow(
     leadingStyle: MochiListLeadingStyle = MochiListLeadingStyle.Tile,
     titleTrailing: (@Composable () -> Unit)? = null,
 ) {
-    var open by remember { mutableStateOf(false) }
+    var open by rememberSaveable { mutableStateOf(false) }
     val items = remember(options) { options.map { MochiItem(it) }.toImmutableList() }
     MochiListRow(
         title,

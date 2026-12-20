@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.onEach
 import ui.feice.mochi.effect.content.MochiThemeRevealState
 import ui.feice.mochi.ios.iosColorScheme
 import ui.feice.mochi.ios.iosControlPalette
+import ui.feice.mochi.list.MochiListPickerOption
 import ui.feice.mochi.list.MochiListPickerRow
 import ui.feice.mochi.nothing.nothingColorScheme
 import ui.feice.mochi.nothing.nothingControlPalette
@@ -58,11 +59,11 @@ private val topBarOptions = listOf(
     "半透明渐隐" to MochiTopBarStyle.TranslucentFade,
 )
 
-private val topBarLabels = topBarOptions.map { it.first }.toImmutableList()
+private val topBarPickerOptions = topBarOptions.map { (label, value) -> MochiListPickerOption(value, label) }.toImmutableList()
 
 @Composable
 internal fun TopBarStyleRow(style: MochiTopBarStyle, onSelect: (MochiTopBarStyle) -> Unit) {
-    MochiListPickerRow("顶栏样式", topBarLabels, topBarOptions.indexOfFirst { it.second == style }, { onSelect(topBarOptions[it].second) })
+    MochiListPickerRow(title = "顶栏样式", selected = style, onValueChange = { onSelect(it) }, options = topBarPickerOptions)
 }
 
 internal enum class NothingMode { System, Light, Dark }

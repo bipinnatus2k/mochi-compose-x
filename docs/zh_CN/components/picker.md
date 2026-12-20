@@ -68,6 +68,39 @@ MochiDatePicker(
 MochiDurationPicker(seconds = seconds, onSecondsChange = { seconds = it })
 ```
 
+新代码请用泛型版滚筒：状态持有业务值而不是下标，每项用 `MochiWheelItem` 描述，还能逐项禁用。下面下标版签名保留但已废弃。
+
+```kotlin
+import ui.feice.mochi.picker.MochiWheelItem
+
+enum class CupSize { Small, Medium, Large }
+
+var cupSize by remember { mutableStateOf(CupSize.Medium) }
+val cupItems = remember {
+    persistentListOf(
+        MochiWheelItem(CupSize.Small, "小"),
+        MochiWheelItem(CupSize.Medium, "中"),
+        MochiWheelItem(CupSize.Large, "大"),
+    )
+}
+
+MochiWheelPicker(
+    selected = cupSize,
+    onValueChange = { cupSize = it },
+    items = cupItems,
+)
+
+// 泛型版同样可以放进 MochiWheelPickerGroup 共用一条选中胶囊
+MochiWheelPickerGroup {
+    MochiWheelPicker(
+        selected = cupSize,
+        onValueChange = { cupSize = it },
+        items = cupItems,
+        modifier = Modifier.weight(1f),
+    )
+}
+```
+
 ## 表单里
 
 在分组列表（`MochiListSection` / `MochiListCard`）中，紧凑日期、紧凑时间与菜单式选择都以 `34.dp` 高的行尾胶囊呈现：
@@ -109,26 +142,77 @@ MochiListSection(header = "日程") {
 }
 ```
 
+新代码请用泛型版选择行：状态持有业务值而不是下标，选项用 `MochiListPickerOption` 描述。下面下标版签名保留但已废弃。
+
+```kotlin
+import ui.feice.mochi.list.MochiListPickerOption
+
+enum class Repeat { Never, Daily, Weekly, Monthly }
+
+var repeat by remember { mutableStateOf(Repeat.Never) }
+val repeatOptions = remember {
+    persistentListOf(
+        MochiListPickerOption(Repeat.Never, "永不"),
+        MochiListPickerOption(Repeat.Daily, "每天"),
+        MochiListPickerOption(Repeat.Weekly, "每周"),
+        MochiListPickerOption(Repeat.Monthly, "每月"),
+    )
+}
+
+MochiListPickerRow(
+    title = "重复",
+    selected = repeat,
+    onValueChange = { repeat = it },
+    options = repeatOptions,
+)
+```
+
 `MochiDateField` 与 `MochiTimeField` 对应 iOS `UIDatePicker` 的 `.compact` 样式。行尾胶囊本身是 `MochiPopoverButton`，按下时放大发光，胶囊底色连续融进弹出的[月历](calendar.md)（宽 `344.dp`）或时间滚筒弹出层（宽 `260.dp`）。弹出层展开期间胶囊文字变为强调色（`activeContent`），值变更时文字通过 `MochiBlurText` 模糊替换，点击外部收起。
 
 `MochiListPickerRow` 对应 iOS `Picker` 的 `.menu` 样式。行尾胶囊（当前值 + 上下双箭头）由[下拉菜单](dropdown.md)（`MochiDropdown`）驱动（`liquidCover = false`，菜单始终从胶囊下方展开），支持点按展开或按住直接滑动选定，当前项带对勾标记。整行的交互触发区仅限行尾胶囊，行容器本身不叠加按下高亮。行首图标与 `MochiListRow` 一致，通过 `leadingStyle` 切换彩色图标块（`Tile`）或无底块符号（`Symbol`）。
 
 ## 参数
 
-### `MochiWheelPicker`
+### `MochiWheelPicker`（泛型版，推荐）
 
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `items` | `ImmutableList<String>` | 必填 | 候选文本列表。 |
-| `selectedIndex` | `Int` | 必填 | 当前选中项下标。 |
-| `onSelectedIndexChange` | `(Int) -> Unit` | 必填 | 滚筒完全停稳并吸附后触发的新下标回调。 |
+| `selected` | `T?` | 必填 | 当前值；找不到（`null` 或不在 `items` 里）时停在首个可用项上，不回调 `onValueChange`，选中行胶囊照画。 |
+| `onValueChange` | `(T) -> Unit` | 必填 | 滚筒完全停稳并吸附后触发的新值回调。 |
+| `items` | `ImmutableList<MochiWheelItem<T>>` | 必填 | 候选项列表（值与文案见下方 `MochiWheelItem`）。 |
 | `modifier` | `Modifier` | `Modifier` | 修饰符；放在 `MochiWheelPickerGroup` 中时通过 `Modifier.weight(...)` 分配列宽。 |
 | `cyclic` | `Boolean` | `false` | 是否首尾相连无限循环。 |
 | `visibleCount` | `Int` | `MochiWheelPickerDefaults.VisibleCount` | 可见行数（奇数，居中行为当前选中行）。 |
 | `itemHeight` | `Dp` | `MochiWheelPickerDefaults.ItemHeight` | 单行高度；滚筒总高度为 `itemHeight * visibleCount`。 |
 | `alignment` | `Alignment.Horizontal` | `Alignment.CenterHorizontally` | 列内文字水平对齐方式（设置 `label` 时列内文字自动靠右对齐单位）。 |
 | `label` | `String?` | `null` | 固定在选中行右侧的单位文字（如 `"小时"`），不随滚筒滚动。 |
-| `disabled` | `(Int) -> Boolean` | `{ false }` | 返回 `true` 的下标以 `disabledContent` 变灰显示，仍可滚过；可在回调中修正回合法值使滚筒自动回滚。 |
+| `colors` | `MochiWheelPickerColors` | `MochiWheelPickerDefaults.colors()` | 文字、禁用项与选中胶囊颜色。 |
+| `textStyle` | `TextStyle` | `MochiWheelPickerDefaults.textStyle()` | 滚筒项文字样式。 |
+
+### `MochiWheelItem`
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `value` | `T` | 必填 | 该格的实际业务值，与 `selected` 按相等比较。 |
+| `label` | `String` | 必填 | 该格显示的文字。 |
+| `enabled` | `Boolean` | `true` | `false` 时该项以 `disabledContent` 变灰显示，仍可滚过；可在回调中修正回合法值使滚筒自动回滚。 |
+
+### `MochiWheelPicker`（下标版，已废弃）
+
+下标版 `items: ImmutableList<String>` / `selectedIndex` / `onSelectedIndexChange` 签名保留但已废弃（`@Deprecated`），新代码请用上面的泛型版。
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `items` | `ImmutableList<String>` | 必填 | 候选文本列表。已废弃，用泛型版 |
+| `selectedIndex` | `Int` | 必填 | 当前选中项下标。已废弃，用泛型版 |
+| `onSelectedIndexChange` | `(Int) -> Unit` | 必填 | 滚筒完全停稳并吸附后触发的新下标回调。已废弃，用泛型版 |
+| `modifier` | `Modifier` | `Modifier` | 修饰符；放在 `MochiWheelPickerGroup` 中时通过 `Modifier.weight(...)` 分配列宽。 |
+| `cyclic` | `Boolean` | `false` | 是否首尾相连无限循环。 |
+| `visibleCount` | `Int` | `MochiWheelPickerDefaults.VisibleCount` | 可见行数（奇数，居中行为当前选中行）。 |
+| `itemHeight` | `Dp` | `MochiWheelPickerDefaults.ItemHeight` | 单行高度；滚筒总高度为 `itemHeight * visibleCount`。 |
+| `alignment` | `Alignment.Horizontal` | `Alignment.CenterHorizontally` | 列内文字水平对齐方式（设置 `label` 时列内文字自动靠右对齐单位）。 |
+| `label` | `String?` | `null` | 固定在选中行右侧的单位文字（如 `"小时"`），不随滚筒滚动。 |
+| `disabled` | `(Int) -> Boolean` | `{ false }` | 返回 `true` 的下标以 `disabledContent` 变灰显示，仍可滚过；可在回调中修正回合法值使滚筒自动回滚。已废弃，用泛型版（改在 `MochiWheelItem.enabled` 上逐项声明） |
 | `colors` | `MochiWheelPickerColors` | `MochiWheelPickerDefaults.colors()` | 文字、禁用项与选中胶囊颜色。 |
 | `textStyle` | `TextStyle` | `MochiWheelPickerDefaults.textStyle()` | 滚筒项文字样式。 |
 
@@ -204,16 +288,40 @@ MochiListSection(header = "日程") {
 | `format` | `(MochiTime) -> String` | `MochiDateFieldDefaults.timeFormatter()` | 胶囊文本格式化函数（默认跟随系统 12/24 小时制格式）。 |
 | `colors` | `MochiDateFieldColors` | `MochiDateFieldDefaults.colors()` | 胶囊底色、常规文字色与展开态文字色。 |
 
-### `MochiListPickerRow`
+### `MochiListPickerRow`（泛型版，推荐）
 
 位于 `ui.feice.mochi.list` 包。
 
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
 | `title` | `String` | 必填 | 行标题。 |
-| `options` | `ImmutableList<String>` | 必填 | 下拉菜单候选项文本列表。 |
-| `selectedIndex` | `Int` | 必填 | 当前选中项下标。 |
-| `onSelect` | `(Int) -> Unit` | 必填 | 选定新项后的下标回调。 |
+| `selected` | `T?` | 必填 | 当前选中值；`null` 或不在 `options` 里时行尾胶囊文字为空。 |
+| `onValueChange` | `(T) -> Unit` | 必填 | 选定新项后的业务值回调。 |
+| `options` | `ImmutableList<MochiListPickerOption<T>>` | 必填 | 候选项列表（值与文案见下方 `MochiListPickerOption`）。 |
+| `modifier` | `Modifier` | `Modifier` | 修饰符。 |
+| `leading` | `(@Composable () -> Unit)?` | `null` | 行首图标插槽。 |
+| `enabled` | `Boolean` | `true` | 是否可交互。 |
+| `colors` | `MochiListColors` | `MochiListDefaults.colors()` | 列表行颜色配置。 |
+| `leadingStyle` | `MochiListLeadingStyle` | `MochiListLeadingStyle.Tile` | 行首图标布局样式（`Tile` 为 `28.dp` 图标块，`Symbol` 为 `24.dp` 符号槽）。 |
+| `titleTrailing` | `(@Composable () -> Unit)?` | `null` | 紧随标题文字右侧的附加内容插槽。 |
+
+### `MochiListPickerOption`
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `value` | `T` | 必填 | 该项的业务值，与 `selected` 按相等比较。 |
+| `label` | `String` | 必填 | 行尾胶囊和下拉里显示的文字。 |
+
+### `MochiListPickerRow`（下标版，已废弃）
+
+下标版签名保留但已废弃（`@Deprecated`），新代码请用上面的泛型版。
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `title` | `String` | 必填 | 行标题。 |
+| `options` | `ImmutableList<String>` | 必填 | 下拉菜单候选项文本列表。已废弃，用泛型版 |
+| `selectedIndex` | `Int` | 必填 | 当前选中项下标。已废弃，用泛型版 |
+| `onSelect` | `(Int) -> Unit` | 必填 | 选定新项后的下标回调。已废弃，用泛型版 |
 | `modifier` | `Modifier` | `Modifier` | 修饰符。 |
 | `leading` | `(@Composable () -> Unit)?` | `null` | 行首图标插槽。 |
 | `enabled` | `Boolean` | `true` | 是否可交互。 |

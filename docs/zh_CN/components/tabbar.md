@@ -153,13 +153,71 @@ Box(Modifier.fillMaxSize()) {
 
 `icon` 与 `selectedIcon` 接收当前帧插值后的 `tint` 颜色：指示块滑过标签时，该颜色在 `colors.content` 与 `colors.selectedContent` 之间连续过渡，直接将其传给 `MochiIonicon` 的 `tint` 参数即可。
 
-### MochiTabBar 参数
+新代码请用泛型版：状态持有业务值而不是下标，每项用 `MochiTabItem<T>` 描述并给 `value`。下标版构造（只有文案和图标、`value = null`）保留但已废弃，选中态只认下标。
+
+```kotlin
+enum class MainTab { Home, Search, Profile }
+
+var mainTab by rememberSaveable { mutableStateOf(MainTab.Home) }
+val tabItems = remember {
+    persistentListOf(
+        MochiTabItem(
+            value = MainTab.Home,
+            label = "首页",
+            selectedIcon = { tint -> MochiIonicon("home", tint = tint, style = MochiIconStyle.Filled) },
+        ) { tint -> MochiIonicon("home-outline", tint = tint) },
+        MochiTabItem(
+            value = MainTab.Search,
+            label = "搜索",
+            selectedIcon = { tint -> MochiIonicon("search", tint = tint, style = MochiIconStyle.Filled) },
+        ) { tint -> MochiIonicon("search-outline", tint = tint) },
+        MochiTabItem(
+            value = MainTab.Profile,
+            label = "我的",
+            selectedIcon = { tint -> MochiIonicon("person", tint = tint, style = MochiIconStyle.Filled) },
+        ) { tint -> MochiIonicon("person-outline", tint = tint) },
+    )
+}
+
+MochiTabBar(
+    selected = mainTab,
+    onValueChange = { mainTab = it },
+    items = tabItems,
+    modifier = Modifier
+        .align(Alignment.BottomCenter)
+        .padding(horizontal = 24.dp, vertical = 12.dp),
+    scrollBehavior = scrollBehavior,
+)
+```
+
+### MochiTabBar 参数（泛型版，推荐）
 
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `selectedIndex` | `Int` | 必填 | 当前选中项索引（内部限制在 `0..items.lastIndex`） |
-| `onSelect` | `(Int) -> Unit` | 必填 | 点击其他标签或按住滑选松手落定在其他标签时调用 |
-| `items` | `ImmutableList<MochiTabItem>` | 必填 | 标签项集合；为空时不渲染任何内容 |
+| `selected` | `T?` | 必填 | 当前选中值；`null` 或不在 `items` 里时内部换算为 `-1` 转发给下标版，按第一项渲染，无匹配这件事本身不回调 `onValueChange` |
+| `onValueChange` | `(T) -> Unit` | 必填 | 点击其他标签或按住滑选松手落定在其他标签时回调对应项的 `MochiTabItem.value` |
+| `items` | `ImmutableList<MochiTabItem<T>>` | 必填 | 标签项集合；为空时不渲染任何内容 |
+| `modifier` | `Modifier` | `Modifier` | 外层容器修饰符（内部已附加 `mochiNavOccluder()`） |
+| `enabled` | `Boolean` | `true` | 是否响应触摸手势 |
+| `scrollBehavior` | `MochiTabBarScrollBehavior?` | `null` | 滚动收起控制器；传 `null` 时不随滚动收起 |
+| `colors` | `MochiTabBarColors` | `MochiTabBarDefaults.colors()` | 胶囊、指示块、内容、投影与角标配色 |
+| `behavior` | `MochiTabBarBehavior` | `MochiTabBarDefaults.behavior()` | 尺寸、果冻与融球参数、触感及标签显示模式 |
+| `windowInsets` | `WindowInsets` | `MochiTabBarDefaults.windowInsets` | 默认避让底部系统导航栏；嵌入非全屏容器时传 `WindowInsets(0)` |
+| `onReselect` | `((Int) -> Unit)?` | `null` | 点击或滑选松手落在当前已选中项时的回调，参数是下标（常用于回顶） |
+| `search` | `MochiTabBarSearch?` | `null` | 右侧独立搜索圆钮配置；传 `null` 时不显示 |
+| `accessory` | `(@Composable (inline: Boolean) -> Unit)?` | `null` | 上方胶囊附件条内容；收起并入底栏同行时 `inline` 为 `true` |
+| `material` | `MochiGlass?` | `MochiTheme.materials.bar` | 液态玻璃材质；非 `null` 时切换为玻璃标签栏 |
+| `backdrop` | `MochiBackdrop?` | `LocalMochiBackdrop.current` | 玻璃取样的背景来源，详见 [iOS 外观与玻璃材质](../guide/ios-theme.md) |
+
+### MochiTabBar 参数（下标版，已废弃）
+
+下标版 `selectedIndex` / `onSelect` / `items: ImmutableList<MochiTabItem<Any?>>` 签名保留但已废弃（`@Deprecated`），新代码请用上面的泛型版。
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `selectedIndex` | `Int` | 必填 | 当前选中项索引（内部限制在 `0..items.lastIndex`）。已废弃，用泛型版 |
+| `onSelect` | `(Int) -> Unit` | 必填 | 点击其他标签或按住滑选松手落定在其他标签时调用。已废弃，用泛型版 |
+| `items` | `ImmutableList<MochiTabItem<Any?>>` | 必填 | 标签项集合；为空时不渲染任何内容。已废弃，用泛型版 |
 | `modifier` | `Modifier` | `Modifier` | 外层容器修饰符（内部已附加 `mochiNavOccluder()`） |
 | `enabled` | `Boolean` | `true` | 是否响应触摸手势 |
 | `scrollBehavior` | `MochiTabBarScrollBehavior?` | `null` | 滚动收起控制器；传 `null` 时不随滚动收起 |
@@ -176,6 +234,7 @@ Box(Modifier.fillMaxSize()) {
 
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
+| `value` | `T?` | 必填（泛型构造） | 该项的业务值，泛型版 `MochiTabBar` 按它匹配 `selected` 并回调；下标版构造里为 `null`，那时选中态只认下标（下标版构造保留，新代码请用泛型版） |
 | `label` | `String` | 必填 | 标签标题（竖排 `10.sp` Semibold，横排 `13.sp` Semibold），同时作为无障碍 `Role.Tab` 的名称 |
 | `selectedIcon` | `(@Composable (tint: Color) -> Unit)?` | `null` | 选中态图标（通常为实心样式）；传 `null` 时始终使用 `icon` |
 | `badge` | `String?` | `null` | 右上角角标：`null` 不显示，`""` 显示 `10.dp` 小红点，非空字符串显示 `18.dp` 高胶囊文本 |

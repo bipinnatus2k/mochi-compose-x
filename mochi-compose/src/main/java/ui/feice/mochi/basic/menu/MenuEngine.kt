@@ -131,6 +131,7 @@ internal fun rememberMochiEngine(
     onTap: (() -> Unit)? = null,
     morph: Boolean = true,
     allowSubmenuPanel: Boolean = false,
+    dismissOnSelect: Boolean = true,
 ): MochiEngine {
     val progress = remember { Animatable(0f) }
     val effects = remember { Animatable(0f) }
@@ -151,6 +152,7 @@ internal fun rememberMochiEngine(
     val currentItems by rememberUpdatedState(items)
     val currentOnItemClick by rememberUpdatedState(onItemClick)
     val currentAllowPanel by rememberUpdatedState(allowSubmenuPanel)
+    val currentDismissOnSelect by rememberUpdatedState(dismissOnSelect)
     val currentHaptics by rememberUpdatedState(haptics)
     val currentDismissDelay by rememberUpdatedState(dismissDelayMillis)
     val currentPressStyle by rememberUpdatedState(style.pressStyle)
@@ -209,15 +211,18 @@ internal fun rememberMochiEngine(
                 }
                 val eng = engineHolder[0]
                 if (eng?.closingScheduled == true) return@MochiCallbacks
-                eng?.closingScheduled = true
+                // 多选不收起时也不闩 closingScheduled：留着闩会挡住第二次以后的选中
+                if (currentDismissOnSelect) eng?.closingScheduled = true
                 val session = eng?.openSession ?: 0
                 currentHaptics.confirm()
                 item.onClick?.invoke()
                 currentOnItemClick(i)
-                scope.launch {
-                    if (!currentReduceMotion && currentDismissDelay > 0L) delay(currentDismissDelay)
-                    if (engineHolder[0]?.openSession == session && currentExpanded) {
-                        currentOnExpandedChange(false)
+                if (currentDismissOnSelect) {
+                    scope.launch {
+                        if (!currentReduceMotion && currentDismissDelay > 0L) delay(currentDismissDelay)
+                        if (engineHolder[0]?.openSession == session && currentExpanded) {
+                            currentOnExpandedChange(false)
+                        }
                     }
                 }
             },

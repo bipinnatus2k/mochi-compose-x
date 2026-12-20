@@ -49,7 +49,7 @@ import ui.feice.mochi.shape.G2PathCache
 /** 按 [left] / [width] 把各项排在底栏里（宽度可以每帧变，只重新布局）；每项是 [GlassTabCell] */
 @Composable
 internal fun GlassCells(
-    items: ImmutableList<MochiTabItem>,
+    items: ImmutableList<MochiTabItem<Any?>>,
     tint: () -> Color,
     behavior: MochiTabBarBehavior,
     inline: Boolean,
@@ -96,7 +96,7 @@ internal fun GlassCells(
 
 @Composable
 private fun GlassTabCell(
-    item: MochiTabItem,
+    item: MochiTabItem<Any?>,
     tint: () -> Color,
     behavior: MochiTabBarBehavior,
     inline: Boolean,

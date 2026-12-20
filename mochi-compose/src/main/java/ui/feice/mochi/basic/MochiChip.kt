@@ -39,12 +39,17 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import kotlin.math.roundToInt
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.toPersistentSet
 import ui.feice.mochi.basic.parts.MochiGlyphs
 import ui.feice.mochi.effect.content.MochiDrawIcon
 import ui.feice.mochi.effect.content.MochiMorphIconDefaults
@@ -101,6 +106,8 @@ public object MochiChipDefaults {
  * 不要用 [MochiButton] 加 Tonal 样式自己拼芯片：拼出来的没有选中状态的读屏信息，选中切换也是瞬切。
  *
  * @param leadingIcon 文字前的小图标（16–18dp）；和 [showCheck] 同时给时对勾在图标前面
+ * @param toggleableSelection true 时额外带上 toggleableState（角色不变，仍读作按钮）；给整组芯片做
+ *   selectableGroup 语义时用上这个，让读屏把它们读成一组可勾选项（调用方负责在组容器上组合 selectableGroup）
  */
 @Composable
 public fun MochiChip(
@@ -112,11 +119,17 @@ public fun MochiChip(
     showCheck: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null,
     colors: MochiChipColors = MochiChipDefaults.colors(),
+    toggleableSelection: Boolean = false,
 ) {
     ChipCore(
         selected = selected,
         onClick = onClick,
-        modifier = modifier.semantics { this.selected = selected },
+        modifier = modifier.semantics {
+            this.selected = selected
+            if (toggleableSelection) {
+                toggleableState = ToggleableState(selected)
+            }
+        },
         enabled = enabled,
         colors = colors,
     ) { contentColorState ->
@@ -207,6 +220,72 @@ public fun MochiChipGroup(
             horizontalArrangement = Arrangement.spacedBy(spacing),
             verticalAlignment = Alignment.CenterVertically,
         ) { content() }
+    }
+}
+
+/** 多选芯片组的一项：[value] 是业务值，[label] 是芯片文字，[enabled] = false 时这张芯片点不动 */
+@Immutable
+public class MochiChipItem<T>(
+    public val value: T,
+    public val label: String,
+    public val leadingIcon: (@Composable () -> Unit)? = null,
+    public val enabled: Boolean = true,
+)
+
+/**
+ * 多选芯片组：[items] 逐项画成 [MochiChip]，点一张就把它的值在 [selectedValues] 里翻转（加入或去掉）后回调
+ * [onSelectionChange]，选中态完全由调用方的集合驱动。布局参数和现行手写子项的版本一致（[wrap] 折行 / 横滑）；
+ * 要整组读屏语义时，调用方在 [modifier] 上组合 selectableGroup，芯片本身已带 toggleableState。
+ *
+ * @param items 可选项，逐项渲染
+ * @param selectedValues 当前选中的业务值集合
+ * @param onSelectionChange 翻转后的新集合
+ * @param chipColors 每张芯片的配色
+ * @param showCheck 选中时是否在文字前画对勾（多选的默认画法）
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+public fun <T> MochiChipGroup(
+    items: ImmutableList<MochiChipItem<T>>,
+    selectedValues: ImmutableSet<T>,
+    onSelectionChange: (ImmutableSet<T>) -> Unit,
+    modifier: Modifier = Modifier,
+    wrap: Boolean = false,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp),
+    spacing: Dp = MochiChipDefaults.Spacing,
+    bleed: Dp = 0.dp,
+    chipColors: MochiChipColors = MochiChipDefaults.colors(),
+    showCheck: Boolean = false,
+) {
+    MochiChipGroup(
+        modifier = modifier,
+        wrap = wrap,
+        contentPadding = contentPadding,
+        spacing = spacing,
+        bleed = bleed,
+    ) {
+        items.forEach { item ->
+            val itemValue = item.value
+            MochiChip(
+                label = item.label,
+                selected = itemValue in selectedValues,
+                onClick = {
+                    val persistent = selectedValues.toPersistentSet()
+                    val next: ImmutableSet<T> =
+                        if (itemValue in selectedValues) {
+                            persistent.removing(itemValue)
+                        } else {
+                            persistent.adding(itemValue)
+                        }
+                    onSelectionChange(next)
+                },
+                enabled = item.enabled,
+                showCheck = showCheck,
+                leadingIcon = item.leadingIcon,
+                colors = chipColors,
+                toggleableSelection = true,
+            )
+        }
     }
 }
 

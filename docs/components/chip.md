@@ -52,6 +52,27 @@ MochiChipGroup(wrap = true) {
     }
 }
 
+// Data-driven multi-select: items render into chips; tapping one flips its value in selectedValues and reports the new set
+// State holds business values directly; no per-chip selected / onClick wiring needed
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.collections.immutable.persistentSetOf
+import ui.feice.mochi.basic.MochiChipItem
+
+enum class TaskFilter { All, Done, Todo }
+
+var pickedFilters by remember { mutableStateOf(persistentSetOf<TaskFilter>()) }
+MochiChipGroup(
+    items = persistentListOf(
+        MochiChipItem(TaskFilter.All, "All"),
+        MochiChipItem(TaskFilter.Done, "Completed"),
+        MochiChipItem(TaskFilter.Todo, "Pending"),
+    ),
+    selectedValues = pickedFilters,
+    onSelectionChange = { pickedFilters = it },
+    wrap = true,
+    showCheck = true,
+)
+
 // Leading icon (16–18dp)
 MochiChip(
     label = "Unread",
@@ -94,7 +115,7 @@ MochiRemovableChip(
 | `removeDescription` | `String` | `"移除 $label"` | Accessibility `contentDescription`; override with a localized string for non-Chinese UIs |
 | `colors` | `MochiChipColors` | `MochiChipDefaults.colors()` | Chip color set (uses `14.dp` start and `11.dp` end padding with a `9.dp` close glyph spaced `6.dp` after the label) |
 
-### MochiChipGroup
+### MochiChipGroup (hand-built children)
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
@@ -104,6 +125,32 @@ MochiRemovableChip(
 | `spacing` | `Dp` | `MochiChipDefaults.Spacing` | Spacing between chips (`8.dp` by default; applies both horizontally and vertically when `wrap = true`) |
 | `bleed` | `Dp` | `0.dp` | Horizontal viewport extension on each side in scroll mode without changing the width reported to the parent layout |
 | `content` | `@Composable () -> Unit` | Required | Slot holding `MochiChip` or `MochiRemovableChip` items |
+
+### MochiChipGroup (data-driven multi-select, recommended)
+
+Each item renders into a `MochiChip`; tapping one flips its value in `selectedValues` (add or remove) and reports the full new set. Selection is driven entirely by the caller's set, with no per-chip `selected` / `onClick` wiring. Layout parameters (`modifier` / `wrap` / `contentPadding` / `spacing` / `bleed`) match the hand-built overload above.
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `items` | `ImmutableList<MochiChipItem<T>>` | Required | Options rendered one chip each |
+| `selectedValues` | `ImmutableSet<T>` | Required | Currently selected business values |
+| `onSelectionChange` | `(ImmutableSet<T>) -> Unit` | Required | Invoked with the flipped set when an item is selected or deselected |
+| `modifier` | `Modifier` | `Modifier` | Modifier applied to the group; combine `selectableGroup` on it for grouped accessibility semantics (chips already carry toggleable state) |
+| `wrap` | `Boolean` | `false` | Scrolls horizontally in a single row with elastic overscroll and edge fade when `false`; wraps across lines in a `FlowRow` without scrolling or fade masks when `true` (`bleed` is ignored) |
+| `contentPadding` | `PaddingValues` | `PaddingValues(horizontal = 16.dp)` | Padding around the row or flow content (`16.dp` horizontal by default, aligned with list cards) |
+| `spacing` | `Dp` | `MochiChipDefaults.Spacing` | Spacing between chips (`8.dp` by default; applies both horizontally and vertically when `wrap = true`) |
+| `bleed` | `Dp` | `0.dp` | Horizontal viewport extension on each side in scroll mode without changing the width reported to the parent layout |
+| `chipColors` | `MochiChipColors` | `MochiChipDefaults.colors()` | Colors shared by every chip |
+| `showCheck` | `Boolean` | `false` | Draws a checkmark before the label while selected (the default multi-select style) |
+
+### MochiChipItem
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `value` | `T` | Required | Business value; the chip is selected while it appears in `selectedValues` |
+| `label` | `String` | Required | Chip label |
+| `leadingIcon` | `(@Composable () -> Unit)?` | `null` | Optional leading icon slot (`16.dp`–`18.dp` recommended) |
+| `enabled` | `Boolean` | `true` | When `false`, this chip ignores taps |
 
 ### MochiChipColors
 

@@ -36,15 +36,66 @@ MochiSegmentedControl(
 )
 ```
 
+新代码请用泛型版：状态持有业务值（枚举、数据类或任意类型）而不是下标，每项用 `MochiSegmentedItem` 描述，还能逐项加图标、尾随内容或禁用。下面下标版签名保留但已废弃。
+
+```kotlin
+import androidx.compose.runtime.mutableStateOf
+import ui.feice.mochi.basic.MochiSegmentedItem
+
+enum class Range { Day, Week, Month, Year }
+
+var range by remember { mutableStateOf(Range.Week) }
+val rangeItems = remember {
+    persistentListOf(
+        MochiSegmentedItem(Range.Day, "日"),
+        MochiSegmentedItem(Range.Week, "周"),
+        MochiSegmentedItem(Range.Month, "月"),
+        MochiSegmentedItem(Range.Year, "年"),
+    )
+}
+
+MochiSegmentedControl(
+    selected = range,
+    onValueChange = { range = it },
+    items = rangeItems,
+    modifier = Modifier.fillMaxWidth(),
+)
+```
+
 ## 参数
 
-### MochiSegmentedControl
+### MochiSegmentedControl（泛型版，推荐）
 
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `selectedIndex` | `Int` | 必填 | 当前选中段的下标（自动钳制在 `0..items.lastIndex` 范围内；`items` 为空时不渲染） |
-| `onSelect` | `(Int) -> Unit` | 必填 | 选中项变更回调 |
-| `items` | `ImmutableList<String>` | 必填 | 各段单行文案列表 |
+| `selected` | `T?` | 必填 | 当前选中值；`null` 或不在 `items` 中时不选中任何一段（选中块隐藏，不夹紧到第一段） |
+| `onValueChange` | `(T) -> Unit` | 必填 | 选中项变更回调，参数为新选中项的业务值；点击已选中项不重复触发 |
+| `items` | `ImmutableList<MochiSegmentedItem<T>>` | 必填 | 各段项列表（值与文案见下方 `MochiSegmentedItem`） |
+| `modifier` | `Modifier` | `Modifier` | 修饰符 |
+| `enabled` | `Boolean` | `true` | 是否可用；为 `false` 时整体不透明度降至 `0.38f` 并关闭手势输入 |
+| `colors` | `MochiSegmentedColors` | `MochiSegmentedDefaults.colors()` | 轨道、滑块、选中文字、未选中文字与滑块投影配色 |
+| `behavior` | `MochiSegmentedBehavior` | `MochiSegmentedDefaults.behavior()` | 高度、文字左右内边距、果冻拉伸、拖尾系数、按压放大与触感反馈配置 |
+| `overflow` | `TextOverflow` | `TextOverflow.Ellipsis` | 每项文字溢出时的处理（固定宽度下文字放不下时省略） |
+
+### MochiSegmentedItem
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `value` | `T` | 必填 | 该项的业务值，与 `selected` 按相等比较 |
+| `label` | `String` | 必填 | 该段单行文案 |
+| `icon` | `(@Composable (tint: Color) -> Unit)?` | `null` | 文字前的图标插槽，着色跟选中态（选中用 `selectedContent`，未选中用 `content`） |
+| `enabled` | `Boolean` | `true` | `false` 时该项点不到；按住滑动跳过它，松手停在它上面时落到最近的可用项 |
+| `trailing` | `(@Composable () -> Unit)?` | `null` | 文字后的内容插槽（如角标） |
+
+### MochiSegmentedControl（下标版，已废弃）
+
+下标版 `selectedIndex` / `onSelect` / `items: ImmutableList<String>` 签名保留但已废弃（`@Deprecated`），新代码请用上面的泛型版。下标版参数语义如下：
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `selectedIndex` | `Int` | 必填 | 当前选中段的下标（自动钳制在 `0..items.lastIndex` 范围内；`items` 为空时不渲染）。已废弃，用泛型版 |
+| `onSelect` | `(Int) -> Unit` | 必填 | 选中项变更回调。已废弃，用泛型版 |
+| `items` | `ImmutableList<String>` | 必填 | 各段单行文案列表。已废弃，用泛型版 |
 | `modifier` | `Modifier` | `Modifier` | 修饰符 |
 | `enabled` | `Boolean` | `true` | 是否可用；为 `false` 时整体不透明度降至 `0.38f` 并关闭手势输入 |
 | `colors` | `MochiSegmentedColors` | `MochiSegmentedDefaults.colors()` | 轨道、滑块、选中文字、未选中文字与滑块投影配色 |

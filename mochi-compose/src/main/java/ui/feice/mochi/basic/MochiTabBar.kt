@@ -95,6 +95,52 @@ import ui.feice.mochi.utils.lerpRect
 import ui.feice.mochi.utils.smoothstep
 
 /**
+ * 底部标签栏（值模型版）：内部把 [selected] 换算成下标转发给下标版，选中时回调对应项的 [MochiTabItem.value]，
+ * 不用调用方自己维护下标与项的对应。渲染与动画与下标版完全一致（见下标版说明），本函数不重复实现。
+ *
+ * @param selected 当前值；null 或不在 [items] 里时没有匹配项（内部换算成 -1 转发给下标版，
+ *   下标版会把它夹紧到第一项，渲染与手势回调与下标版一致；仅「无匹配」这件事本身不会回调 [onValueChange]）
+ * @param onValueChange 选中一项时回调它的 [MochiTabItem.value]
+ * @param onReselect 点已经选中的那个标签时调用，参数是下标（口径与下标版一致）；null = 忽略
+ */
+@Composable
+public fun <T> MochiTabBar(
+    selected: T?,
+    onValueChange: (T) -> Unit,
+    items: ImmutableList<MochiTabItem<T>>,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    scrollBehavior: MochiTabBarScrollBehavior? = null,
+    colors: MochiTabBarColors = MochiTabBarDefaults.colors(),
+    behavior: MochiTabBarBehavior = MochiTabBarDefaults.behavior(),
+    windowInsets: WindowInsets = MochiTabBarDefaults.windowInsets,
+    onReselect: ((Int) -> Unit)? = null,
+    search: MochiTabBarSearch? = null,
+    accessory: (@Composable (inline: Boolean) -> Unit)? = null,
+    material: MochiGlass? = MochiTheme.materials.bar,
+    backdrop: MochiBackdrop? = LocalMochiBackdrop.current,
+) {
+    val selectedIndex = if (selected == null) -1 else items.indexOfFirst { it.value == selected }
+    @Suppress("DEPRECATION")
+    MochiTabBar(
+        selectedIndex = selectedIndex,
+        onSelect = { index -> items.getOrNull(index)?.value?.let { onValueChange(it) } },
+        items = items.toIndexItems(),
+        modifier = modifier,
+        enabled = enabled,
+        scrollBehavior = scrollBehavior,
+        colors = colors,
+        behavior = behavior,
+        windowInsets = windowInsets,
+        onReselect = onReselect,
+        search = search,
+        accessory = accessory,
+        material = material,
+        backdrop = backdrop,
+    )
+}
+
+/**
  * 底部标签栏：iOS 26 的浮起胶囊 + MD3E 的选中指示块。
  *
  * - 选中块滑到新标签时按速度拉长（果冻），后面一小滴水滴紧随；融球拖尾平滑限制在半个标签以内，追上后融回
@@ -119,11 +165,19 @@ import ui.feice.mochi.utils.smoothstep
  *
  * @param onReselect 点已经选中的那个标签时调用（iOS：再点一次当前标签回到顶部）；null = 忽略
  */
+@Deprecated(
+    "下标式的选中态改用泛型重载：MochiTabBar(selected, onValueChange, items, modifier, enabled, scrollBehavior, colors, behavior, windowInsets, onReselect, search, accessory, material, backdrop)",
+    ReplaceWith(
+        "MochiTabBar(selected, onValueChange, items, modifier, enabled, scrollBehavior, colors, behavior, windowInsets, onReselect, search, accessory, material, backdrop)",
+        "ui.feice.mochi.basic.MochiTabBar",
+        "ui.feice.mochi.basic.MochiTabItem",
+    ),
+)
 @Composable
 public fun MochiTabBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
-    items: ImmutableList<MochiTabItem>,
+    items: ImmutableList<MochiTabItem<Any?>>,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     scrollBehavior: MochiTabBarScrollBehavior? = null,

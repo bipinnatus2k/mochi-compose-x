@@ -42,6 +42,49 @@ MochiDropdown(
 }
 ```
 
+New code is simpler on the value model: the generic single-select overload holds the business value directly (`selected` / `onValueChange`), and `MochiMultiDropdown` holds the selected set with an option to stay open after selection. The index-based dropdown overload is not deprecated and remains fully usable; do not mix the two selection models (single-select follows only `selectedIndex`, multi-select follows only `checked`, and `MochiMultiDropdown` recomputes every item's `checked` from the selected set, so do not set `MochiItem.checked` yourself). Give each item a `value` to match and report by value; items without one fall back to `label` as the value (the type is normally `String` then).
+
+```kotlin
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.collections.immutable.persistentSetOf
+import ui.feice.mochi.basic.MochiMultiDropdown
+
+enum class SortKey { Recent, Name, Size }
+
+var sortKey by remember { mutableStateOf(SortKey.Recent) }
+val sortItems = remember {
+    persistentListOf(
+        MochiItem(label = "Recent", value = SortKey.Recent),
+        MochiItem(label = "Name", value = SortKey.Name),
+        MochiItem(label = "Size", value = SortKey.Size),
+    )
+}
+
+// Generic single-select: state is the business value, no index upkeep
+MochiDropdown(
+    expanded = expanded,
+    onExpandedChange = { expanded = it },
+    selected = sortKey,
+    onValueChange = { sortKey = it },
+    items = sortItems,
+) {
+    Text("Sort: ${sortItems.first { it.value == sortKey }.label}")
+}
+
+// Generic multi-select: selectedValues / onSelectionChange hold the set; dismissOnSelect = false keeps the menu open for consecutive picks
+var picked by remember { mutableStateOf(persistentSetOf<SortKey>()) }
+MochiMultiDropdown(
+    expanded = expanded,
+    onExpandedChange = { expanded = it },
+    selectedValues = picked,
+    onSelectionChange = { picked = it },
+    items = sortItems,
+    dismissOnSelect = false,
+) {
+    Text("Selected: ${picked.size}")
+}
+```
+
 Action menu with no selection state (omit `selectedIndex`; supports icons, group dividers, and destructive items):
 
 ```kotlin
@@ -79,7 +122,56 @@ MochiIconDropdown(
 
 ## Parameters
 
-### MochiDropdown
+### MochiDropdown (generic single-select, recommended)
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `expanded` | `Boolean` | Required | Whether the menu is open |
+| `onExpandedChange` | `(Boolean) -> Unit` | Required | Callback invoked when the menu requests to open or close |
+| `selected` | `T?` | Required | Currently selected value; matched by `item.value == selected` (items with a `null` `value` fall back to matching `label`); nothing is selected when not found (including `null`) |
+| `onValueChange` | `(T) -> Unit` | Required | Invoked with the picked item's value (its `label` when `value` is `null`; items that do not yield a `T` do not fire, but the menu still closes) |
+| `items` | `ImmutableList<MochiItem>` | Required | Menu items (construct with `persistentListOf(...)`; every item's `value` should be a `T`, or omit `value` on all items and use `label` as the `String` value) |
+| `modifier` | `Modifier` | `Modifier` | Modifier applied to the trigger button |
+| `enabled` | `Boolean` | `true` | Whether the button is enabled; when `false`, button alpha drops to `0.38f` and input is ignored |
+| `colors` | `MochiDropdownColors` | `MochiDropdownDefaults.dropdownColors()` | Colors for the button, panel, selection, sliding highlight, press glow, and shadow |
+| `behavior` | `MochiDropdownBehavior` | `MochiDropdownDefaults.behavior()` | Placement mode, trigger gesture, item layout, haptics, and horizontal alignment |
+| `physics` | `MochiDropdownPhysics` | `MochiDropdownDefaults.physics()` | G2 corner curvature smoothing and outside-panel rubber-band cap (plus metaball and jelly settings used by [`MochiPopoverBox`](popover.md)) |
+| `motion` | `MochiMotion` | `MochiTheme.motionScheme.menu` | Motion spec (resolves to `MochiMotions.Ios27Menu` in liquid glass mode when left at the default); controls item `stagger` on menus and spatial/content springs on `MochiPopoverBox` |
+| `menuWidth` | `Dp` | `MochiDropdownDefaults.MenuWidth` | Base panel width (never narrower than the button and clamped to available screen width) |
+| `buttonPadding` | `PaddingValues` | `MochiDropdownDefaults.ButtonPadding` | Content padding inside the button |
+| `buttonMinWidth` | `Dp` | `0.dp` | Minimum button width |
+| `buttonMinHeight` | `Dp` | `MochiDropdownDefaults.ButtonMinHeight` | Minimum button height |
+| `buttonCornerRadius` | `Dp` | `MochiDropdownDefaults.ButtonCornerRadius` | Button corner radius, a capsule by default; pass a matching radius when placed next to rounded-rectangle controls such as keyboard keys |
+| `onClick` | `(() -> Unit)?` | `null` | Tap action used with `MochiTrigger.LongPress`: a tap runs `onClick`, while a long-press opens the menu |
+| `buttonContent` | `@Composable RowScope.() -> Unit` | Required | Button content slot with `LocalContentColor` set to `colors.buttonContentColor` |
+
+### MochiMultiDropdown (generic multi-select)
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `expanded` | `Boolean` | Required | Whether the menu is open |
+| `onExpandedChange` | `(Boolean) -> Unit` | Required | Callback invoked when the menu requests to open or close |
+| `selectedValues` | `ImmutableSet<T>` | Required | Currently selected set; each item's `checked` is recomputed from `item.value in selectedValues` (`label` fallback when `value` is `null`), overriding any `MochiItem.checked` you passed |
+| `onSelectionChange` | `(ImmutableSet<T>) -> Unit` | Required | Invoked with the full flipped set when an item is selected or deselected (items that do not yield a `T` do not fire) |
+| `items` | `ImmutableList<MochiItem>` | Required | Menu items (every item's `value` should be a `T`, or omit `value` on all items and use `label` as the `String` value) |
+| `modifier` | `Modifier` | `Modifier` | Modifier applied to the trigger button |
+| `enabled` | `Boolean` | `true` | Whether the button is enabled; when `false`, button alpha drops to `0.38f` and input is ignored |
+| `dismissOnSelect` | `Boolean` | `true` | Whether selecting an item closes the menu; `false` keeps it open for consecutive picks (outside taps and Back still close it) |
+| `colors` | `MochiDropdownColors` | `MochiDropdownDefaults.dropdownColors()` | Colors for the button, panel, selection, sliding highlight, press glow, and shadow |
+| `behavior` | `MochiDropdownBehavior` | `MochiDropdownDefaults.behavior()` | Placement mode, trigger gesture, item layout, haptics, and horizontal alignment |
+| `physics` | `MochiDropdownPhysics` | `MochiDropdownDefaults.physics()` | G2 corner curvature smoothing and outside-panel rubber-band cap (plus metaball and jelly settings used by [`MochiPopoverBox`](popover.md)) |
+| `motion` | `MochiMotion` | `MochiTheme.motionScheme.menu` | Motion spec (resolves to `MochiMotions.Ios27Menu` in liquid glass mode when left at the default); controls item `stagger` on menus and spatial/content springs on `MochiPopoverBox` |
+| `menuWidth` | `Dp` | `MochiDropdownDefaults.MenuWidth` | Base panel width (never narrower than the button and clamped to available screen width) |
+| `buttonPadding` | `PaddingValues` | `MochiDropdownDefaults.ButtonPadding` | Content padding inside the button |
+| `buttonMinWidth` | `Dp` | `0.dp` | Minimum button width |
+| `buttonMinHeight` | `Dp` | `MochiDropdownDefaults.ButtonMinHeight` | Minimum button height |
+| `buttonCornerRadius` | `Dp` | `MochiDropdownDefaults.ButtonCornerRadius` | Button corner radius, a capsule by default; pass a matching radius when placed next to rounded-rectangle controls such as keyboard keys |
+| `onClick` | `(() -> Unit)?` | `null` | Tap action used with `MochiTrigger.LongPress`: a tap runs `onClick`, while a long-press opens the menu |
+| `buttonContent` | `@Composable RowScope.() -> Unit` | Required | Button content slot with `LocalContentColor` set to `colors.buttonContentColor` |
+
+### MochiDropdown (index-based, kept)
+
+The index-based signature is not marked deprecated and remains fully usable; new code picks the generic overloads above by scenario. Index-based parameter semantics:
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
@@ -127,6 +219,7 @@ MochiIconDropdown(
 | `checked` | `Boolean` | `false` | Shows a checkmark; marks active values inside submenus where `selectedIndex` does not apply (combines with `selectedIndex` at the root level) |
 | `onClick` | `(() -> Unit)?` | `null` | Per-item click callback; runs before `onItemClick` at the root level and serves as the sole callback inside submenus |
 | `panel` | `(@Composable ColumnScope.(close: () -> Unit) -> Unit)?` | `null` | Custom second-level panel slot (shows a trailing `›`; call `close()` to dismiss the entire menu); active only in [`MochiContextMenu`](context-menu.md) |
+| `value` | `Any?` | `null` | The item's business value (used by the generic single- and multi-select dropdowns): matches selection and reports by value when set, falling back to `label` when unset; the index-based signature ignores it. Erased to `Any?`; generic entry points recover it by cast |
 
 ### MochiDropdownBehavior
 

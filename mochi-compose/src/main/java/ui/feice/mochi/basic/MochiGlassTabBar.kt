@@ -134,7 +134,7 @@ import ui.feice.mochi.utils.smoothstep
 internal fun MochiGlassTabBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
-    items: ImmutableList<MochiTabItem>,
+    items: ImmutableList<MochiTabItem<Any?>>,
     enabled: Boolean,
     colors: MochiTabBarColors,
     behavior: MochiTabBarBehavior,
@@ -925,7 +925,7 @@ internal fun MochiGlassTabBar(
 /** 静止态单树标签格子：选中项直接着 [selectedTint]，其余项着 [unselectedTint]，避免双树重复组合与胶囊裁切 */
 @Composable
 private fun SettledGlassCells(
-    items: ImmutableList<MochiTabItem>,
+    items: ImmutableList<MochiTabItem<Any?>>,
     selectedIndex: Int,
     selectedTint: () -> Color,
     unselectedTint: () -> Color,

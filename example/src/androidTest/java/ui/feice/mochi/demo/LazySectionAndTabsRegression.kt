@@ -130,7 +130,7 @@ class LazySectionAndTabsRegression {
                 MochiTheme {
                     tabState = rememberMochiTabScaffoldState()
                     val tabs = persistentListOf(
-                        MochiTabItem("甲") {
+                        MochiTabItem<Any?>("甲") {
                             Box(
                                 Modifier.size(22.dp).onGloballyPositioned {
                                     val p = it.positionInWindow() + Offset(it.size.width / 2f, it.size.height / 2f)
@@ -139,7 +139,7 @@ class LazySectionAndTabsRegression {
                                 },
                             )
                         },
-                        MochiTabItem("乙") { Box(Modifier.size(22.dp)) },
+                        MochiTabItem<Any?>("乙") { Box(Modifier.size(22.dp)) },
                     )
                     MochiTabScaffold(tabs, state = tabState) { page ->
                         val list = rememberLazyListState()

@@ -65,6 +65,7 @@ import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.anim.MochiMotionTokens
 import ui.feice.mochi.basic.MochiSegmentedControl
 import ui.feice.mochi.basic.MochiSegmentedDefaults
+import ui.feice.mochi.basic.MochiSegmentedItem
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.demo.catalog.CatalogEntry
 import ui.feice.mochi.demo.keyTitle
@@ -399,7 +400,7 @@ internal fun Caption(text: String, modifier: Modifier = Modifier) {
 /** 设置行：标题 + 行尾分段选择器，单遍 Layout 先测标题再把剩余宽度分给分段控件，零子组合 */
 @Composable
 private fun <T> SettingsToggles(label: String, options: List<Pair<String, T>>, value: T, onChange: (T) -> Unit) {
-    val labels = remember(options) { options.map { it.first }.toImmutableList() }
+    val items = remember(options) { options.map { (label, value) -> MochiSegmentedItem(value, label) }.toImmutableList() }
     val body = MochiTheme.textStyles.body
     val color = MochiTheme.colorScheme.onSurface
     val density = LocalDensity.current
@@ -408,17 +409,15 @@ private fun <T> SettingsToggles(label: String, options: List<Pair<String, T>>, v
         with(density) { body.lineHeight.takeIf { it.isSp }?.toDp() ?: MochiListDefaults.SymbolWidth } +
             MochiListDefaults.RowVerticalPadding * 2,
     )
-    val currentOnChange by rememberUpdatedState(onChange)
-    val onSelect = remember(options) { { index: Int -> currentOnChange(options[index].second) } }
     val rowModifier = remember { Modifier.fillMaxWidth().mochiListDivider(MochiListDefaults.TextRowPadding) }
     Layout(
         modifier = rowModifier,
         content = {
             Text(label, style = body, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
             MochiSegmentedControl(
-                selectedIndex = options.indexOfFirst { it.second == value }.coerceAtLeast(0),
-                onSelect = onSelect,
-                items = labels,
+                selected = value,
+                onValueChange = { onChange(it) },
+                items = items,
                 behavior = ToggleBehavior,
             )
         },

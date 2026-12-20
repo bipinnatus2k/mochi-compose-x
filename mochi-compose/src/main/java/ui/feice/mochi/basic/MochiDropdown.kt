@@ -45,6 +45,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.kyant.capsule.ContinuousRoundedRectangle
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.plus
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableSet
 import ui.feice.mochi.anim.MochiMotion
 import ui.feice.mochi.anim.MochiMotions
 import ui.feice.mochi.basic.menu.AnchorTracker
@@ -289,6 +293,7 @@ internal fun DropdownCore(
     panelCornerRadius: Dp? = null,
     group: BarGroupHandle? = null,
     buttonCornerRadius: Dp = MochiDropdownDefaults.ButtonCornerRadius,
+    dismissOnSelect: Boolean = true,
     buttonContent: @Composable RowScope.() -> Unit,
 ) {
     // 弹出层（content）不是选项列表，不换玻璃菜单的排版
@@ -322,6 +327,7 @@ internal fun DropdownCore(
         dismissDelayMillis = behavior.dismissDelayMillis,
         anchorSize = { anchor.rect.size },
         onTap = onClick,
+        dismissOnSelect = dismissOnSelect,
     )
     val controller = engine.controller
     val callbacks = engine.callbacks
@@ -450,6 +456,198 @@ internal fun DropdownCore(
         contentPadding = contentPadding,
         group = group,
         anchorContent = buttonContent,
+    )
+}
+
+/**
+ * 泛型单选下拉（[MochiDropdown] 的值模型版）：内部把 [selected] 换算成下标转发给下标签名，
+ * 选中时回调对应的项值，不用调用方自己维护下标与项的对应。
+ *
+ * - 选中项按 `item.value == selected` 找；哪项的 value 是 null（没给值）就回退到「label 等于 selected」
+ *   （这时 T 一般是 String）。找到第一项为止；找不到（含 [selected] 是 null）就没有选中项。
+ * - 契约：每一项的 value 都应是 T（或全部不给 value、用 label 当 String 值）——本函数保证不了这一点
+ *   （[MochiItem.value] 已擦除成 Any）。转换失败的那一项不回调 [onValueChange]，但菜单照常收起。
+ * - 内部转发下标签名时不改 [MochiItem.checked]：选中只走 selectedIndex 这一条，别再用 checked 标同一个选中态
+ *   （菜单判定 `i == selectedIndex || item.checked`，两条都给会重复标）。多选见 [MochiMultiDropdown]。
+ *
+ * @param selected 当前值；null = 没有选中项
+ * @param onValueChange 选中一项时回调它的值（value 为 null 时回调它的 label）
+ */
+@Composable
+public fun <T> MochiDropdown(
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    selected: T?,
+    onValueChange: (T) -> Unit,
+    items: ImmutableList<MochiItem>,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: MochiDropdownColors = MochiDropdownDefaults.dropdownColors(),
+    behavior: MochiDropdownBehavior = MochiDropdownDefaults.behavior(),
+    physics: MochiDropdownPhysics = MochiDropdownDefaults.physics(),
+    motion: MochiMotion = MochiTheme.motionScheme.menu,
+    menuWidth: Dp = MochiDropdownDefaults.MenuWidth,
+    buttonPadding: PaddingValues = MochiDropdownDefaults.ButtonPadding,
+    buttonMinWidth: Dp = 0.dp,
+    buttonMinHeight: Dp = MochiDropdownDefaults.ButtonMinHeight,
+    buttonCornerRadius: Dp = MochiDropdownDefaults.ButtonCornerRadius,
+    onClick: (() -> Unit)? = null,
+    buttonContent: @Composable RowScope.() -> Unit,
+) {
+    // 选中下标：优先按值匹配，value 为 null 的项回退按 label 匹配；找不到（含 selected 为 null）就是 -1
+    val selectedIndex = remember(items, selected) {
+        if (selected == null) {
+            -1
+        } else {
+            items.indexOfFirst { item ->
+                if (item.value != null) item.value == selected else item.label == selected
+            }
+        }
+    }
+    val currentItems by rememberUpdatedState(items)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+
+    // 取不到值的那一项不回调（菜单仍收起）；value 均为 T 时保证能回调
+    @Suppress("UNCHECKED_CAST")
+    val onItemClick = remember {
+        { i: Int ->
+            val item = currentItems.getOrNull(i)
+            if (item != null) {
+                val picked: Any? = item.value ?: item.label
+                if (picked != null) {
+                    currentOnValueChange(picked as T)
+                }
+            }
+        }
+    }
+    MochiDropdown(
+        expanded = expanded,
+        onExpandedChange = onExpandedChange,
+        items = items,
+        onItemClick = onItemClick,
+        modifier = modifier,
+        enabled = enabled,
+        selectedIndex = selectedIndex,
+        colors = colors,
+        behavior = behavior,
+        physics = physics,
+        motion = motion,
+        menuWidth = menuWidth,
+        buttonPadding = buttonPadding,
+        buttonMinWidth = buttonMinWidth,
+        buttonMinHeight = buttonMinHeight,
+        buttonCornerRadius = buttonCornerRadius,
+        onClick = onClick,
+        buttonContent = buttonContent,
+    )
+}
+
+/**
+ * 泛型多选下拉：选中集走 [selectedValues]，勾选状态内部用 [MochiItem.checked] 表达，不用下标。
+ *
+ * - 构造时按 `item.value in selectedValues`（value 为 null 的项回退按 label 在不在集里）给每一项算 checked，
+ *   所以开菜单时所有已选中的项都带对勾、列表滚到第一个选中项（打开时滚到 checked 项是菜单既有行为）。
+ * - 契约同单选：每一项的 value 都应是 T（或全部不给 value、用 label 当 String 值）；取不到 T 的那一项不回调
+ *   [onSelectionChange]（菜单收起与否照 [dismissOnSelect]，见下）。
+ * - 与单选下标路径互斥、不要混用：单选 [MochiDropdown] 的选中只认 selectedIndex、多选只认 checked；
+ *   不要同时给一项 checked=true 又指望它当中选下标，反之亦然（菜单判定是 `i == selectedIndex || item.checked`，
+ *   两边都标会重复）。[items] 里原有的 checked 会被 [selectedValues] 覆盖，调用方别自己设 checked。
+ * - [dismissOnSelect] = false 时选完不收起菜单（继续连选）；true 时和单选一样选完收起。
+ *
+ * @param selectedValues 当前选中集
+ * @param onSelectionChange 选 / 取消一项时回调翻转后的完整集合
+ * @param dismissOnSelect 选完是否收起菜单（默认 true）
+ */
+@Composable
+public fun <T> MochiMultiDropdown(
+    expanded: Boolean,
+    onExpandedChange: (Boolean) -> Unit,
+    selectedValues: ImmutableSet<T>,
+    onSelectionChange: (ImmutableSet<T>) -> Unit,
+    items: ImmutableList<MochiItem>,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    dismissOnSelect: Boolean = true,
+    colors: MochiDropdownColors = MochiDropdownDefaults.dropdownColors(),
+    behavior: MochiDropdownBehavior = MochiDropdownDefaults.behavior(),
+    physics: MochiDropdownPhysics = MochiDropdownDefaults.physics(),
+    motion: MochiMotion = MochiTheme.motionScheme.menu,
+    menuWidth: Dp = MochiDropdownDefaults.MenuWidth,
+    buttonPadding: PaddingValues = MochiDropdownDefaults.ButtonPadding,
+    buttonMinWidth: Dp = 0.dp,
+    buttonMinHeight: Dp = MochiDropdownDefaults.ButtonMinHeight,
+    buttonCornerRadius: Dp = MochiDropdownDefaults.ButtonCornerRadius,
+    onClick: (() -> Unit)? = null,
+    buttonContent: @Composable RowScope.() -> Unit,
+) {
+    // 按选中集给每一项重新算 checked（原样保留其余字段），原 checked 一律以 selectedValues 为准
+    val checkedItems = remember(items, selectedValues) {
+        items.map { item ->
+            val checked = selectedValues.any { it == (item.value ?: item.label) }
+            if (checked == item.checked) {
+                item
+            } else {
+                MochiItem(
+                    label = item.label,
+                    destructive = item.destructive,
+                    icon = item.icon,
+                    divider = item.divider,
+                    submenu = item.submenu,
+                    checked = checked,
+                    onClick = item.onClick,
+                    panel = item.panel,
+                    value = item.value,
+                )
+            }
+        }.toImmutableList()
+    }
+    val currentSelectedValues by rememberUpdatedState(selectedValues)
+    val currentOnSelectionChange by rememberUpdatedState(onSelectionChange)
+    // checkedItems 随入参稳定，onItemClick 里按同一份列表取项即可
+    val currentItems by rememberUpdatedState(checkedItems)
+
+    @Suppress("UNCHECKED_CAST")
+    val onItemClick = remember {
+        { i: Int ->
+            val item = currentItems.getOrNull(i)
+            if (item != null) {
+                val picked: Any? = item.value ?: item.label
+                if (picked != null) {
+                    val value = picked as T
+                    // 选了就翻转：已在集里去掉，没在集里加上（minus/plus 对 ImmutableSet 返回的仍是
+                    // 普通 Set 接口，显式声明 ImmutableSet 后编译器就不再接受，这里统一转回）
+                    val next: ImmutableSet<T> = if (value in currentSelectedValues) {
+                        (currentSelectedValues - value).toImmutableSet()
+                    } else {
+                        (currentSelectedValues + value).toImmutableSet()
+                    }
+                    currentOnSelectionChange(next)
+                }
+            }
+        }
+    }
+    // dismissOnSelect=false 时由引擎不收起、也不闩 closingScheduled（见 rememberMochiEngine），
+    // 所以下面直接走 DropdownCore 并把这个开关传下去；返回键 / 外点仍照常收起
+    DropdownCore(
+        expanded = expanded,
+        onExpandedChange = onExpandedChange,
+        items = checkedItems,
+        onItemClick = onItemClick,
+        modifier = modifier,
+        enabled = enabled,
+        selectedIndex = -1,
+        colors = colors,
+        behavior = behavior,
+        physics = physics,
+        motion = motion,
+        menuWidth = menuWidth,
+        buttonPadding = buttonPadding,
+        buttonMinWidth = buttonMinWidth,
+        buttonMinHeight = buttonMinHeight,
+        buttonCornerRadius = buttonCornerRadius,
+        onClick = onClick,
+        dismissOnSelect = dismissOnSelect,
+        buttonContent = buttonContent,
     )
 }
 

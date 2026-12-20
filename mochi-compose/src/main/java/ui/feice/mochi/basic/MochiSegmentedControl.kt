@@ -6,7 +6,9 @@ package ui.feice.mochi.basic
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,7 +30,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
@@ -51,6 +52,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import ui.feice.mochi.anim.MochiMotionTokens
@@ -73,76 +75,24 @@ import ui.feice.mochi.shape.mochiConcentricOutline
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiGraphics
 import ui.feice.mochi.theme.MochiTheme
-import ui.feice.mochi.utils.MochiHapticProfile
 import ui.feice.mochi.utils.MochiHaptics
 import ui.feice.mochi.utils.lerp
 import ui.feice.mochi.utils.smoothstep
 
-/** 分段选择器配色 */
-@Immutable
-public data class MochiSegmentedColors(
-    /** 胶囊轨道 */
-    val track: Color,
-    /** 选中块（抬起来的那一块） */
-    val thumb: Color,
-    /** 选中项文字 */
-    val selectedContent: Color,
-    /** 其他项文字 */
-    val content: Color,
-    /** 选中块的投影色 */
-    val shadow: Color,
-)
-
 /**
- * 分段选择器的手感。
- * @param height 胶囊高度
- * @param segmentPadding 每段文字左右至少留多少
- * @param gel 选中块移动时的果冻拉伸强度，0 = 关
- * @param trail 拖尾：移动时选中块的后沿落后多少（0..1，相对于慢半拍的残影位置），整块被拉长成一条胶囊；0 = 不拖尾，改用果冻拉伸
- * @param pressScale 按住选中块时放大到多少（iOS 26：按住的选中块会胀出轨道）
+ * 分段选择器的一项：值、显示文字和可选的图标 / 尾随内容。
+ * @param icon 文字前的图标，着色跟着选中态（选中用 selectedContent，未选中用 content）
+ * @param enabled 为 false 时这一项点不到，滑动经过也会跳过（停留终点若是它会落到最近的可用项）
+ * @param trailing 文字后的内容（如角标）
  */
 @Immutable
-public data class MochiSegmentedBehavior(
-    val height: Dp = 36.dp,
-    val segmentPadding: Dp = 14.dp,
-    val gel: Float = 0.6f,
-    val trail: Float = 0.55f,
-    val pressScale: Float = 1.14f,
-    val hapticProfile: MochiHapticProfile = MochiHapticProfile.IosLike,
+public class MochiSegmentedItem<T>(
+    public val value: T,
+    public val label: String,
+    public val icon: (@Composable (tint: Color) -> Unit)? = null,
+    public val enabled: Boolean = true,
+    public val trailing: (@Composable () -> Unit)? = null,
 )
-
-public object MochiSegmentedDefaults {
-    /**
-     * 轨道默认不透明：系统的填充色（半透明灰）先叠到分组底色上（深色时叠到卡片色上）再用，
-     * 放在卡片、面板、截图或网页上面时不透出下面的东西，在哪里看起来都是同一块灰
-     */
-    @Composable
-    public fun trackColor(): Color {
-        val base = MochiTheme.colorScheme.run { if (isDark) MochiDefaults.groupedContainer() else surfaceContainer }
-        return MochiDefaults.fill().compositeOver(base)
-    }
-
-    @Composable
-    public fun colors(
-        track: Color = trackColor(),
-        thumb: Color = MochiTheme.colorScheme.run { if (isDark) surfaceBright else surfaceContainerLowest },
-        selectedContent: Color = MochiTheme.colorScheme.onSurface,
-        // iOS：选中和没选中都是主文字色，只靠字重区分
-        content: Color = MochiTheme.colorScheme.onSurface,
-        shadow: Color = MochiTheme.colorScheme.shadow,
-    ): MochiSegmentedColors = remember(track, thumb, selectedContent, content, shadow) {
-        MochiSegmentedColors(track, thumb, selectedContent, content, shadow)
-    }
-
-    public fun behavior(
-        height: Dp = 36.dp,
-        segmentPadding: Dp = 14.dp,
-        gel: Float = 0.6f,
-        trail: Float = 0.55f,
-        pressScale: Float = 1.14f,
-        hapticProfile: MochiHapticProfile = MochiHapticProfile.IosLike,
-    ): MochiSegmentedBehavior = MochiSegmentedBehavior(height, segmentPadding, gel, trail, pressScale, hapticProfile)
-}
 
 /**
  * iOS 26 的分段选择器：灰色胶囊轨道里，选中项是一块抬起来的亮色胶囊，各段等宽。主题开启控件玻璃且图形档位支持着色器时，按住选中块会抬起成折射标签与轨道的玻璃透镜。
@@ -152,7 +102,50 @@ public object MochiSegmentedDefaults {
  * - 选中项文字加粗，经过时文字的粗细、颜色连续过渡
  *
  * 宽度：给了固定宽度（比如 fillMaxWidth）就等分；否则按最长的那段文字定每段宽度。
+ *
+ * [selected] 不在 [items] 中（null 或没有值相等的项）时不选中任何一项（选中块隐藏），不会夹紧到第一项。
+ * [MochiSegmentedItem.enabled] 为 false 的项点不到；按住滑动选中块经过它时会跳过，松手停在它上面时落到最近的可用项。
+ * 点已选中项（手势或无障碍）不会重复触发 [onValueChange]。整组可以用 [enabled] 一起禁用。
+ *
+ * @param overflow [MochiSegmentedItem.label] 溢出时的处理（固定宽度下文字放不下时省略）
  */
+@Composable
+public fun <T> MochiSegmentedControl(
+    selected: T?,
+    onValueChange: (T) -> Unit,
+    items: ImmutableList<MochiSegmentedItem<T>>,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    colors: MochiSegmentedColors = MochiSegmentedDefaults.colors(),
+    behavior: MochiSegmentedBehavior = MochiSegmentedDefaults.behavior(),
+    overflow: TextOverflow = TextOverflow.Ellipsis,
+) {
+    val selectedIndex = if (selected == null) -1 else items.indexOfFirst { it.value == selected }
+    MochiSegmentedControlImpl(
+        selectedIndex = selectedIndex,
+        onSelect = { index -> items.getOrNull(index)?.let { onValueChange(it.value) } },
+        items = items,
+        modifier = modifier,
+        enabled = enabled,
+        colors = colors,
+        behavior = behavior,
+        overflow = overflow,
+    )
+}
+
+/**
+ * 下标版分段选择器。新代码请用带 [MochiSegmentedItem] 的泛型版：值不限于下标，还能逐项禁用、加图标和尾随内容。
+ *
+ * @param overflow 每项文字溢出时的处理
+ */
+@Deprecated(
+    "用带 MochiSegmentedItem 的 MochiSegmentedControl 泛型版",
+    ReplaceWith(
+        "MochiSegmentedControl(selected, onValueChange, items, modifier, enabled, colors, behavior, overflow)",
+        "ui.feice.mochi.basic.MochiSegmentedControl",
+        "ui.feice.mochi.basic.MochiSegmentedItem",
+    ),
+)
 @Composable
 public fun MochiSegmentedControl(
     selectedIndex: Int,
@@ -162,6 +155,33 @@ public fun MochiSegmentedControl(
     enabled: Boolean = true,
     colors: MochiSegmentedColors = MochiSegmentedDefaults.colors(),
     behavior: MochiSegmentedBehavior = MochiSegmentedDefaults.behavior(),
+    overflow: TextOverflow = TextOverflow.Ellipsis,
+) {
+    val genericItems =
+        remember(items) { items.mapIndexed { index, label -> MochiSegmentedItem(index, label) }.toImmutableList() }
+    MochiSegmentedControl(
+        selected = genericItems.getOrNull(selectedIndex)?.value,
+        onValueChange = { onSelect(it) },
+        items = genericItems,
+        modifier = modifier,
+        enabled = enabled,
+        colors = colors,
+        behavior = behavior,
+        overflow = overflow,
+    )
+}
+
+// 泛型版与下标版共用的实现：selectedIndex 为 -1 表示没有选中项（选中块隐藏、不夹紧到 0）。
+@Composable
+private fun MochiSegmentedControlImpl(
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    items: List<MochiSegmentedItem<*>>,
+    enabled: Boolean,
+    colors: MochiSegmentedColors,
+    behavior: MochiSegmentedBehavior,
+    overflow: TextOverflow,
+    modifier: Modifier = Modifier,
 ) {
     val n = items.size
     if (n == 0) return
@@ -170,10 +190,12 @@ public fun MochiSegmentedControl(
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val reduce = mochiReduceMotion()
     val haptics = remember(view, behavior.hapticProfile) { MochiHaptics(view, behavior.hapticProfile) }
+    // selectedIndex = -1 是「没选任何一项」，选中块的内部位置停在第一项上但不画（见下面的 drawBehind）。
     val clampedInitial = selectedIndex.coerceIn(0, n - 1)
     val state = remember { TabBarState(clampedInitial.toFloat()) }
-    val current by rememberUpdatedState(clampedInitial)
+    val current by rememberUpdatedState(selectedIndex)
     val currentOnSelect by rememberUpdatedState(onSelect)
+    val currentItems by rememberUpdatedState(items)
     state.reduceMotion = reduce
     val glowSpec = MochiGlowDefaults.spec()
     val currentGlowSpec by rememberUpdatedState(glowSpec)
@@ -205,6 +227,19 @@ public fun MochiSegmentedControl(
     }
     val style = MochiTheme.textStyles.footnote
     val selectedStyle = remember(style) { style.copy(fontWeight = FontWeight.SemiBold) }
+
+    // 松手停在被禁用的项上时落到最近的可用项（同距优先靠左）
+    fun nearestEnabled(raw: Int): Int {
+        val target = raw.coerceIn(0, n - 1)
+        if (items[target].enabled) return target
+        for (distance in 1..n) {
+            val left = target - distance
+            if (left >= 0 && items[left].enabled) return left
+            val right = target + distance
+            if (right < n && items[right].enabled) return right
+        }
+        return target
+    }
 
     SideEffect {
         dims.glow?.spec = glowSpec
@@ -254,6 +289,8 @@ public fun MochiSegmentedControl(
                     if (tg != null && tg.intensity > 0.01f) {
                         drawGlow(tg, Outline.Generic(tp), tg.center, intensityScale = 0.5f)
                     }
+                    // 没选任何一项时只画轨道（拖 thumb 时 current 也可能是 -1，照常画块跟手）
+                    if (selectedIndex < 0 && !state.held) return@drawBehind
                     // 选中块的投影：和开关拇指同一档（contact）的软影，不是错开一层的实心影（那样边上是一道硬线）；
                     // 阴影色按拇指默认阴影色的浓度（22%）
                     val shadowColor = colors.shadow.copy(alpha = colors.shadow.alpha * ControlShadowAlpha)
@@ -341,7 +378,7 @@ public fun MochiSegmentedControl(
                             scope.launch { trackGlow.release() }
                             dims.pressed = -1
                             if (onThumb) {
-                                val target = state.finger.roundToInt().coerceIn(0, n - 1)
+                                val target = nearestEnabled(state.finger.roundToInt())
                                 state.release(if (released) target else null)
                                 thumbGlow?.markReleased()
                                 scope.launch { thumbGlow?.release() }
@@ -353,7 +390,8 @@ public fun MochiSegmentedControl(
                             // 手指还在轨道上才算点中（滑出去取消）
                             val inside = last.y in -currentHPx * 0.5f..currentHPx * 1.5f && last.x in 0f..dims.width
                             val target = indexAt(last.x).roundToInt().coerceIn(0, n - 1)
-                            if (inside && target != current) {
+                            // 点在禁用项上无效（不顺延到邻项），点已选中的项不重复触发
+                            if (inside && target != current && currentItems.getOrNull(target)?.enabled == true) {
                                 haptics.tick()
                                 currentOnSelect(target)
                             }
@@ -361,17 +399,21 @@ public fun MochiSegmentedControl(
                     }
                 },
             content = {
-                items.forEachIndexed { i, label ->
+                items.forEachIndexed { i, item ->
+                    val label = item.label
                     val pressedSegment = dims.pressed == i && i != current
                     Box(
                         Modifier
                             .then(
-                                if (hasOffset || pressedSegment) {
+                                if (hasOffset || pressedSegment || !item.enabled) {
                                     Modifier.graphicsLayer {
-                                        // 跟着轨道一起挪；按住别的段时那段变淡一点
+                                        val isDisabled = !item.enabled
+                                        // 跟着轨道一起挪；按住别的段时那段变淡一点；禁用项整体变淡
                                         translationX = state.offset.x
                                         translationY = state.offset.y
-                                        this.alpha = if (dims.pressed == i && i != current) 0.55f else 1f
+                                        val pressedAlpha = if (dims.pressed == i && i != current) 0.55f else 1f
+                                        val disabledAlpha = if (isDisabled) MochiDefaults.DisabledAlpha else 1f
+                                        this.alpha = pressedAlpha * disabledAlpha
                                     }
                                 } else {
                                     Modifier
@@ -380,11 +422,12 @@ public fun MochiSegmentedControl(
                             .semantics(mergeDescendants = true) {
                                 role = Role.Tab
                                 selected = i == selectedIndex
-                                if (!enabled) {
+                                if (!enabled || !item.enabled) {
                                     disabled()
                                 } else {
                                     onClick {
-                                        currentOnSelect(i)
+                                        // 与手势路径统一：已选中不重复触发
+                                        if (i != current) currentOnSelect(i)
                                         true
                                     }
                                 }
@@ -393,22 +436,41 @@ public fun MochiSegmentedControl(
                     ) {
                         if (!transitioning) {
                             val isSelected = i == current
-                            Text(
-                                label,
-                                style = if (isSelected) selectedStyle else style,
-                                color = if (isSelected) colors.selectedContent else colors.content,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                softWrap = false,
-                            )
-                        } else {
-                            // 两层文字交叉淡入淡出：普通 / 选中（加粗），粗细跟着选中块的位置连续变化（iOS：13pt，选中 Semibold）
+                            val contentColor = if (isSelected) colors.selectedContent else colors.content
+                            if (item.icon == null && item.trailing == null) {
+                                Text(
+                                    label,
+                                    style = if (isSelected) selectedStyle else style,
+                                    color = contentColor,
+                                    maxLines = 1,
+                                    overflow = overflow,
+                                    softWrap = false,
+                                )
+                            } else {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    item.icon?.invoke(contentColor)
+                                    Text(
+                                        label,
+                                        style = if (isSelected) selectedStyle else style,
+                                        color = contentColor,
+                                        maxLines = 1,
+                                        overflow = overflow,
+                                        softWrap = false,
+                                    )
+                                    item.trailing?.invoke()
+                                }
+                            }
+                        } else if (item.icon == null && item.trailing == null) {
+                            // 无图标 / 尾随内容时与旧实现同路径：两层纯文字交叉淡入淡出，测量口径不变
                             Text(
                                 label,
                                 style = style,
                                 color = colors.content,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                overflow = overflow,
                                 softWrap = false,
                                 modifier = Modifier.graphicsLayer { this.alpha = 1f - (1f - abs(state.pos - i)).coerceIn(0f, 1f) },
                             )
@@ -417,10 +479,48 @@ public fun MochiSegmentedControl(
                                 style = selectedStyle,
                                 color = colors.selectedContent,
                                 maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                overflow = overflow,
                                 softWrap = false,
                                 modifier = Modifier.graphicsLayer { this.alpha = (1f - abs(state.pos - i)).coerceIn(0f, 1f) },
                             )
+                        } else {
+                            // 两层文字交叉淡入淡出：普通 / 选中（加粗），粗细跟着选中块的位置连续变化（iOS：13pt，选中 Semibold）；
+                            // icon 与文字同层交叉，tint 跟随该层；trailing 只画一层（跟着选中层淡入）
+                            val unselectedAlpha = 1f - (1f - abs(state.pos - i)).coerceIn(0f, 1f)
+                            val selectedAlpha = (1f - abs(state.pos - i)).coerceIn(0f, 1f)
+                            Box(contentAlignment = Alignment.Center) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.graphicsLayer { this.alpha = unselectedAlpha },
+                                ) {
+                                    item.icon?.invoke(colors.content)
+                                    Text(
+                                        label,
+                                        style = style,
+                                        color = colors.content,
+                                        maxLines = 1,
+                                        overflow = overflow,
+                                        softWrap = false,
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.graphicsLayer { this.alpha = selectedAlpha },
+                                ) {
+                                    item.icon?.invoke(colors.selectedContent)
+                                    Text(
+                                        label,
+                                        style = selectedStyle,
+                                        color = colors.selectedContent,
+                                        maxLines = 1,
+                                        overflow = overflow,
+                                        softWrap = false,
+                                    )
+                                    item.trailing?.invoke()
+                                }
+                            }
                         }
                     }
                 }

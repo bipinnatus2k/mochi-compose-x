@@ -61,6 +61,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.sqrt
 import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -114,6 +115,10 @@ public object MochiWheelPickerDefaults {
     }
 }
 
+/** 滚筒里的一项：[value] 是实际值，[label] 是这一格显示的文字 */
+@Immutable
+public data class MochiWheelItem<T>(public val value: T, public val label: String, public val enabled: Boolean = true)
+
 /** 放在 [MochiWheelPickerGroup] 里的滚筒不画自己的胶囊，由组统一画一条 */
 private val LocalWheelGrouped = staticCompositionLocalOf { false }
 
@@ -122,30 +127,48 @@ private val LocalWheelGrouped = staticCompositionLocalOf { false }
  * - 每一项摆在圆柱上，越往上下越扁、越淡；中间一条胶囊标出选中项
  * - 拖动 1:1 跟手，松手按惯性滚动并吸附到最近一格；首末项外拉有橡皮筋（[cyclic] 时无限循环）
  * - 每滚过一格轻震一下（iOS 的 selection feedback）；点上下的项直接滚过去
- * - 停稳后才回调 [onSelectedIndexChange]；外部改了 [selectedIndex] 用动画滚过去，不瞬跳
+ * - 停稳后才回调 [onValueChange]；外部改了 [selected] 用动画滚过去，不瞬跳
  *
- * @param disabled 返回 true 的项变灰，仍可滚到（调用方在回调里把值改回合法项，滚筒会自己滚回去，比如 2 月 31 日）
+ * @param selected 当前值；找不到（null 或不在 [items] 里）时停在首个 enabled 项上，不回调 [onValueChange]，选中行胶囊照画
  * @param label 固定在选中行右边的单位（比如「小时」），不跟着滚
  * @param alignment 文字在列里的对齐
  */
 @Composable
-public fun MochiWheelPicker(
-    items: ImmutableList<String>,
-    selectedIndex: Int,
-    onSelectedIndexChange: (Int) -> Unit,
+public fun <T> MochiWheelPicker(
+    selected: T?,
+    onValueChange: (T) -> Unit,
+    items: ImmutableList<MochiWheelItem<T>>,
     modifier: Modifier = Modifier,
     cyclic: Boolean = false,
     visibleCount: Int = MochiWheelPickerDefaults.VisibleCount,
     itemHeight: Dp = MochiWheelPickerDefaults.ItemHeight,
     alignment: Alignment.Horizontal = Alignment.CenterHorizontally,
     label: String? = null,
-    disabled: (Int) -> Boolean = { false },
     colors: MochiWheelPickerColors = MochiWheelPickerDefaults.colors(),
     textStyle: TextStyle = MochiWheelPickerDefaults.textStyle(),
 ) {
+    // selected 找不到时停在首个 enabled 项（都不 enabled 就停在首项），只移动位置、不回调；停稳滚到别项才回调。
+    val selectedIndex = items.indexOfFirst { it.value == selected }
+    val anchorIndex = if (selectedIndex >= 0) selectedIndex else items.indexOfFirst { it.enabled }.coerceAtLeast(0)
+    val labels = remember(items) { items.map { it.label }.toImmutableList() }
     val grouped = LocalWheelGrouped.current
     val wheel: @Composable (Modifier, Alignment.Horizontal) -> Unit = { m, a ->
-        WheelColumn(items, selectedIndex, onSelectedIndexChange, cyclic, visibleCount, itemHeight, a, disabled, colors, textStyle, m)
+        WheelColumn(
+            labels = labels,
+            selectedIndex = anchorIndex,
+            onSelectedIndexChange = { index ->
+                // 禁用的项只是变灰、仍可滚到：照常回调，由调用方处理（比如改回合法值，滚筒会自己滚回去）。
+                if (index in items.indices) onValueChange(items[index].value)
+            },
+            cyclic = cyclic,
+            visibleCount = visibleCount,
+            itemHeight = itemHeight,
+            alignment = a,
+            disabled = { index -> items.getOrNull(index)?.enabled == false },
+            colors = colors,
+            textStyle = textStyle,
+            modifier = m,
+        )
     }
     val height = itemHeight * visibleCount
     Box(
@@ -166,6 +189,52 @@ public fun MochiWheelPicker(
             }
         }
     }
+}
+
+/**
+ * 通用滚筒选择器（iOS 的 UIPickerView 单列，下标版）。新代码请用带 [MochiWheelItem] 的泛型版。
+ *
+ * @param disabled 返回 true 的项变灰，仍可滚到（调用方在回调里把值改回合法项，滚筒会自己滚回去，比如 2 月 31 日）
+ * @param label 固定在选中行右边的单位（比如「小时」），不跟着滚
+ * @param alignment 文字在列里的对齐
+ */
+@Deprecated(
+    "用带 MochiWheelItem 的 MochiWheelPicker 泛型版",
+    ReplaceWith(
+        "MochiWheelPicker(selected, onValueChange, items, modifier, cyclic, visibleCount, itemHeight, alignment, label, colors, textStyle)",
+        "ui.feice.mochi.picker.MochiWheelPicker",
+        "ui.feice.mochi.picker.MochiWheelItem",
+    ),
+)
+@Composable
+public fun MochiWheelPicker(
+    items: ImmutableList<String>,
+    selectedIndex: Int,
+    onSelectedIndexChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    cyclic: Boolean = false,
+    visibleCount: Int = MochiWheelPickerDefaults.VisibleCount,
+    itemHeight: Dp = MochiWheelPickerDefaults.ItemHeight,
+    alignment: Alignment.Horizontal = Alignment.CenterHorizontally,
+    label: String? = null,
+    disabled: (Int) -> Boolean = { false },
+    colors: MochiWheelPickerColors = MochiWheelPickerDefaults.colors(),
+    textStyle: TextStyle = MochiWheelPickerDefaults.textStyle(),
+) {
+    val genericItems = items.mapIndexed { index, label -> MochiWheelItem(index, label, !disabled(index)) }.toImmutableList()
+    MochiWheelPicker(
+        selected = selectedIndex,
+        onValueChange = { onSelectedIndexChange(it) },
+        items = genericItems,
+        modifier = modifier,
+        cyclic = cyclic,
+        visibleCount = visibleCount,
+        itemHeight = itemHeight,
+        alignment = alignment,
+        label = label,
+        colors = colors,
+        textStyle = textStyle,
+    )
 }
 
 /**
@@ -196,7 +265,7 @@ private fun Modifier.drawSelection(color: Color, itemHeight: Dp): Modifier = dra
 
 @Composable
 private fun WheelColumn(
-    items: ImmutableList<String>,
+    labels: ImmutableList<String>,
     selectedIndex: Int,
     onSelectedIndexChange: (Int) -> Unit,
     cyclic: Boolean,
@@ -210,7 +279,7 @@ private fun WheelColumn(
 ) {
     val density = LocalDensity.current
     val itemPx = with(density) { itemHeight.toPx() }
-    val count = items.size
+    val count = labels.size
     val safeVisibleCount = visibleCount.coerceAtLeast(1)
     val heightPx = itemPx * safeVisibleCount
     val radius = WheelGeometry.radius(heightPx)
@@ -381,12 +450,12 @@ private fun WheelColumn(
         modifier
             .height(itemHeight * safeVisibleCount)
             .clipToBounds()
-            .semantics { contentDescription = items.getOrNull(selectedIndex) ?: "" }
+            .semantics { contentDescription = labels.getOrNull(selectedIndex) ?: "" }
             .then(gestureModifier),
     ) {
         if (count > 0 && itemPx > 0f) {
             WheelItems(
-                items = items,
+                labels = labels,
                 count = count,
                 cyclic = cyclic,
                 safeVisibleCount = safeVisibleCount,
@@ -407,7 +476,7 @@ private fun WheelColumn(
 /** 隔离中心项下标的订阅范围，滚动切格只更新环形槽位、不重组手势/协程宿主；背面与静止居中项不分配 3D 图层 */
 @Composable
 private fun WheelItems(
-    items: ImmutableList<String>,
+    labels: ImmutableList<String>,
     count: Int,
     cyclic: Boolean,
     safeVisibleCount: Int,
@@ -450,7 +519,7 @@ private fun WheelItems(
                         contentAlignment = boxAlignment,
                     ) {
                         Text(
-                            items[item],
+                            labels[item],
                             style = textStyle,
                             color = if (disabled(item)) colors.disabledContent else colors.content,
                             maxLines = 1,

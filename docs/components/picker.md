@@ -74,6 +74,39 @@ MochiDurationPicker(
 )
 ```
 
+New code should use the generic wheel overload: state holds the business value instead of an index, and each item is described by a `MochiWheelItem`, which can also disable individual items. The index-based signature below is kept but deprecated.
+
+```kotlin
+import ui.feice.mochi.picker.MochiWheelItem
+
+enum class CupSize { Small, Medium, Large }
+
+var cupSize by remember { mutableStateOf(CupSize.Medium) }
+val cupItems = remember {
+    persistentListOf(
+        MochiWheelItem(CupSize.Small, "Small"),
+        MochiWheelItem(CupSize.Medium, "Medium"),
+        MochiWheelItem(CupSize.Large, "Large"),
+    )
+}
+
+MochiWheelPicker(
+    selected = cupSize,
+    onValueChange = { cupSize = it },
+    items = cupItems,
+)
+
+// The generic overload also works inside MochiWheelPickerGroup's shared capsule
+MochiWheelPickerGroup {
+    MochiWheelPicker(
+        selected = cupSize,
+        onValueChange = { cupSize = it },
+        items = cupItems,
+        modifier = Modifier.weight(1f),
+    )
+}
+```
+
 ## In forms
 
 Inside grouped list sections (`MochiListSection` / `MochiListCard`), compact date fields, compact time fields, and menu picker rows render as `34.dp`-tall trailing capsules:
@@ -115,26 +148,77 @@ MochiListSection(header = "Schedule") {
 }
 ```
 
+New code should use the generic picker row: state holds the business value instead of an index, and options are described by `MochiListPickerOption`. The index-based signature below is kept but deprecated.
+
+```kotlin
+import ui.feice.mochi.list.MochiListPickerOption
+
+enum class Repeat { Never, Daily, Weekly, Monthly }
+
+var repeat by remember { mutableStateOf(Repeat.Never) }
+val repeatOptions = remember {
+    persistentListOf(
+        MochiListPickerOption(Repeat.Never, "Never"),
+        MochiListPickerOption(Repeat.Daily, "Every Day"),
+        MochiListPickerOption(Repeat.Weekly, "Every Week"),
+        MochiListPickerOption(Repeat.Monthly, "Every Month"),
+    )
+}
+
+MochiListPickerRow(
+    title = "Repeat",
+    selected = repeat,
+    onValueChange = { repeat = it },
+    options = repeatOptions,
+)
+```
+
 `MochiDateField` and `MochiTimeField` match iOS `UIDatePicker` `.compact`. The trailing capsule is a `MochiPopoverButton` that scales and glows on press while morphing its fill color into the emerging [calendar](calendar.md) (`344.dp` wide) or time-wheel (`260.dp` wide) popover. While open, the capsule text switches to `activeContent`; value updates crossfade via `MochiBlurText`, and tapping outside dismisses the popover.
 
 `MochiListPickerRow` matches iOS `Picker` `.menu`. The trailing capsule (current value + up/down chevrons) is backed by [Dropdown Menu](dropdown.md) (`MochiDropdown` with `liquidCover = false`, expanding below the capsule), supporting both tap-to-open and press-and-drag selection with a checkmark on the active item. Only the trailing capsule triggers the menu; the row container draws no redundant press highlight. Like `MochiListRow`, `leadingStyle` selects between a `28.dp` icon tile (`Tile`) and a `24.dp` bare symbol slot (`Symbol`).
 
 ## Parameters
 
-### `MochiWheelPicker`
+### `MochiWheelPicker` (generic, recommended)
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `items` | `ImmutableList<String>` | Required | Option labels displayed along the wheel. |
-| `selectedIndex` | `Int` | Required | Index of the currently selected item. |
-| `onSelectedIndexChange` | `(Int) -> Unit` | Required | Callback invoked once the wheel finishes settling onto a new index. |
+| `selected` | `T?` | Required | Current value; when not found (`null` or absent from `items`), the wheel rests on the first enabled item without invoking `onValueChange`, while the selection capsule still draws. |
+| `onValueChange` | `(T) -> Unit` | Required | Callback invoked once the wheel finishes settling onto a new value. |
+| `items` | `ImmutableList<MochiWheelItem<T>>` | Required | Option list (value and label; see `MochiWheelItem` below). |
 | `modifier` | `Modifier` | `Modifier` | Modifier; pass `Modifier.weight(...)` inside `MochiWheelPickerGroup` to size columns. |
 | `cyclic` | `Boolean` | `false` | Wraps items continuously around the cylinder when `true`. |
 | `visibleCount` | `Int` | `MochiWheelPickerDefaults.VisibleCount` | Number of visible rows (odd integer; the middle row is selected). |
 | `itemHeight` | `Dp` | `MochiWheelPickerDefaults.ItemHeight` | Height of each row; total wheel height is `itemHeight * visibleCount`. |
 | `alignment` | `Alignment.Horizontal` | `Alignment.CenterHorizontally` | Horizontal text alignment within the column (forced to `Alignment.End` when `label` is non-null). |
 | `label` | `String?` | `null` | Static unit text pinned to the right of the center row (does not scroll). |
-| `disabled` | `(Int) -> Boolean` | `{ false }` | Greys out items returning `true` with `disabledContent` while keeping them scrollable; clamp to a valid index in `onSelectedIndexChange` to animate back. |
+| `colors` | `MochiWheelPickerColors` | `MochiWheelPickerDefaults.colors()` | Text, disabled item, and selection capsule colors. |
+| `textStyle` | `TextStyle` | `MochiWheelPickerDefaults.textStyle()` | Text style applied to wheel labels. |
+
+### `MochiWheelItem`
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `value` | `T` | Required | The item's actual business value, matched against `selected` by equality. |
+| `label` | `String` | Required | Text displayed in this row. |
+| `enabled` | `Boolean` | `true` | When `false`, the item renders in `disabledContent` while staying scrollable; clamp to a valid value in `onValueChange` to animate back. |
+
+### `MochiWheelPicker` (index-based, deprecated)
+
+The index-based `items: ImmutableList<String>` / `selectedIndex` / `onSelectedIndexChange` signature is kept but deprecated (`@Deprecated`); new code should use the generic overload above.
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `items` | `ImmutableList<String>` | Required | Option labels displayed along the wheel. Deprecated, use the generic overload |
+| `selectedIndex` | `Int` | Required | Index of the currently selected item. Deprecated, use the generic overload |
+| `onSelectedIndexChange` | `(Int) -> Unit` | Required | Callback invoked once the wheel finishes settling onto a new index. Deprecated, use the generic overload |
+| `modifier` | `Modifier` | `Modifier` | Modifier; pass `Modifier.weight(...)` inside `MochiWheelPickerGroup` to size columns. |
+| `cyclic` | `Boolean` | `false` | Wraps items continuously around the cylinder when `true`. |
+| `visibleCount` | `Int` | `MochiWheelPickerDefaults.VisibleCount` | Number of visible rows (odd integer; the middle row is selected). |
+| `itemHeight` | `Dp` | `MochiWheelPickerDefaults.ItemHeight` | Height of each row; total wheel height is `itemHeight * visibleCount`. |
+| `alignment` | `Alignment.Horizontal` | `Alignment.CenterHorizontally` | Horizontal text alignment within the column (forced to `Alignment.End` when `label` is non-null). |
+| `label` | `String?` | `null` | Static unit text pinned to the right of the center row (does not scroll). |
+| `disabled` | `(Int) -> Boolean` | `{ false }` | Greys out items returning `true` with `disabledContent` while keeping them scrollable; clamp to a valid index in `onSelectedIndexChange` to animate back. Deprecated, use the generic overload (declare per-item state on `MochiWheelItem.enabled`) |
 | `colors` | `MochiWheelPickerColors` | `MochiWheelPickerDefaults.colors()` | Text, disabled item, and selection capsule colors. |
 | `textStyle` | `TextStyle` | `MochiWheelPickerDefaults.textStyle()` | Text style applied to wheel labels. |
 
@@ -210,16 +294,40 @@ Places multiple `MochiWheelPicker` columns side by side inside a `Row`, suppress
 | `format` | `(MochiTime) -> String` | `MochiDateFieldDefaults.timeFormatter()` | Formatter for the capsule label (defaults to system 12/24-hour format). |
 | `colors` | `MochiDateFieldColors` | `MochiDateFieldDefaults.colors()` | Capsule container, idle text, and open-state text colors. |
 
-### `MochiListPickerRow`
+### `MochiListPickerRow` (generic, recommended)
 
 In `ui.feice.mochi.list`.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
 | `title` | `String` | Required | Row title. |
-| `options` | `ImmutableList<String>` | Required | Option labels displayed in the dropdown menu. |
-| `selectedIndex` | `Int` | Required | Currently selected option index. |
-| `onSelect` | `(Int) -> Unit` | Required | Callback invoked with the newly selected option index. |
+| `selected` | `T?` | Required | Currently selected value; when `null` or absent from `options`, the trailing capsule shows no text. |
+| `onValueChange` | `(T) -> Unit` | Required | Callback invoked with the newly selected option's value. |
+| `options` | `ImmutableList<MochiListPickerOption<T>>` | Required | Option list (value and label; see `MochiListPickerOption` below). |
+| `modifier` | `Modifier` | `Modifier` | Modifier applied to the row. |
+| `leading` | `(@Composable () -> Unit)?` | `null` | Optional leading icon slot. |
+| `enabled` | `Boolean` | `true` | Enables interaction when `true`. |
+| `colors` | `MochiListColors` | `MochiListDefaults.colors()` | List row colors. |
+| `leadingStyle` | `MochiListLeadingStyle` | `MochiListLeadingStyle.Tile` | Leading icon style (`Tile` for a `28.dp` icon tile or `Symbol` for a `24.dp` bare symbol slot). |
+| `titleTrailing` | `(@Composable () -> Unit)?` | `null` | Optional slot placed immediately after the title text. |
+
+### `MochiListPickerOption`
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `value` | `T` | Required | The option's business value, matched against `selected` by equality. |
+| `label` | `String` | Required | Text shown in the trailing capsule and dropdown menu. |
+
+### `MochiListPickerRow` (index-based, deprecated)
+
+The index-based signature is kept but deprecated (`@Deprecated`); new code should use the generic overload above.
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `title` | `String` | Required | Row title. |
+| `options` | `ImmutableList<String>` | Required | Option labels displayed in the dropdown menu. Deprecated, use the generic overload |
+| `selectedIndex` | `Int` | Required | Currently selected option index. Deprecated, use the generic overload |
+| `onSelect` | `(Int) -> Unit` | Required | Callback invoked with the newly selected option index. Deprecated, use the generic overload |
 | `modifier` | `Modifier` | `Modifier` | Modifier applied to the row. |
 | `leading` | `(@Composable () -> Unit)?` | `null` | Optional leading icon slot. |
 | `enabled` | `Boolean` | `true` | Enables interaction when `true`. |

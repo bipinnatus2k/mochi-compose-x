@@ -52,6 +52,27 @@ MochiChipGroup(wrap = true) {
     }
 }
 
+// 数据驱动的多选：items 逐项画成芯片，点一张就在 selectedValues 里翻转后回调新集合
+// 状态直接持有业务值，不用自己维护每张芯片的 selected / onClick
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.collections.immutable.persistentSetOf
+import ui.feice.mochi.basic.MochiChipItem
+
+enum class TaskFilter { All, Done, Todo }
+
+var pickedFilters by remember { mutableStateOf(persistentSetOf<TaskFilter>()) }
+MochiChipGroup(
+    items = persistentListOf(
+        MochiChipItem(TaskFilter.All, "全部"),
+        MochiChipItem(TaskFilter.Done, "已完成"),
+        MochiChipItem(TaskFilter.Todo, "待处理"),
+    ),
+    selectedValues = pickedFilters,
+    onSelectionChange = { pickedFilters = it },
+    wrap = true,
+    showCheck = true,
+)
+
 // 带前置图标（16–18dp）
 MochiChip(
     label = "未读",
@@ -93,7 +114,7 @@ MochiRemovableChip(
 | `removeDescription` | `String` | `"移除 $label"` | 无障碍读屏播报文案；多语言界面请按当前语种传入对应描述 |
 | `colors` | `MochiChipColors` | `MochiChipDefaults.colors()` | 芯片配色（容器内边距固定为左 `14.dp`、右 `11.dp`，文字右侧隔 `6.dp` 绘制 `9.dp` 关闭图标） |
 
-### MochiChipGroup
+### MochiChipGroup（手写子项版）
 
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
@@ -103,6 +124,32 @@ MochiRemovableChip(
 | `spacing` | `Dp` | `MochiChipDefaults.Spacing` | 芯片之间的间距（默认 `8.dp`；折行模式下同时作用于水平与垂直间距） |
 | `bleed` | `Dp` | `0.dp` | 横向滚动模式下向左右两侧外扩的视口出血宽度，向父布局报告的测量宽度保持不变 |
 | `content` | `@Composable () -> Unit` | 必填 | 放置 `MochiChip` 或 `MochiRemovableChip` 的内容插槽 |
+
+### MochiChipGroup（数据驱动多选版，推荐）
+
+`items` 逐项画成 `MochiChip`，点一张就把它的值在 `selectedValues` 里翻转（加入或去掉）后回调完整集合；选中态完全由调用方的集合驱动，不用逐项接线 `selected` / `onClick`。布局参数（`modifier` / `wrap` / `contentPadding` / `spacing` / `bleed`）与上面的手写子项版完全一致。
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `items` | `ImmutableList<MochiChipItem<T>>` | 必填 | 可选项，逐项渲染为芯片 |
+| `selectedValues` | `ImmutableSet<T>` | 必填 | 当前选中的业务值集合 |
+| `onSelectionChange` | `(ImmutableSet<T>) -> Unit` | 必填 | 一项被选或取消时回调翻转后的新集合 |
+| `modifier` | `Modifier` | `Modifier` | 修饰符；要整组读屏语义时在上面组合 `selectableGroup`（芯片本身已带切换状态） |
+| `wrap` | `Boolean` | `false` | 为 `false` 时单行横向滚动并附带越界回弹与边缘渐隐；为 `true` 时使用 `FlowRow` 自动折行（不滚动、无渐隐遮罩，`bleed` 不生效） |
+| `contentPadding` | `PaddingValues` | `PaddingValues(horizontal = 16.dp)` | 组内容区的内边距（默认左右 `16.dp`，与列表卡片外缘对齐） |
+| `spacing` | `Dp` | `MochiChipDefaults.Spacing` | 芯片之间的间距（默认 `8.dp`；折行模式下同时作用于水平与垂直间距） |
+| `bleed` | `Dp` | `0.dp` | 横向滚动模式下向左右两侧外扩的视口出血宽度，向父布局报告的测量宽度保持不变 |
+| `chipColors` | `MochiChipColors` | `MochiChipDefaults.colors()` | 每张芯片共用的配色 |
+| `showCheck` | `Boolean` | `false` | 选中时是否在文字前画对勾（多选的默认画法） |
+
+### MochiChipItem
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `value` | `T` | 必填 | 该项的业务值，出现在 `selectedValues` 里即为选中 |
+| `label` | `String` | 必填 | 芯片文字 |
+| `leadingIcon` | `(@Composable () -> Unit)?` | `null` | 文字前方的前置图标插槽（推荐尺寸 `16.dp`–`18.dp`） |
+| `enabled` | `Boolean` | `true` | `false` 时这张芯片点不动 |
 
 ### MochiChipColors
 

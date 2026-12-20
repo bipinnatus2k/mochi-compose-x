@@ -36,15 +36,66 @@ MochiSegmentedControl(
 )
 ```
 
+New code should use the generic overload: state holds the business value (an enum, data class, or any type) instead of an index, and each segment is described by a `MochiSegmentedItem`, which can also carry per-item icons, trailing content, or disabled state. The index-based signature below is kept but deprecated.
+
+```kotlin
+import androidx.compose.runtime.mutableStateOf
+import ui.feice.mochi.basic.MochiSegmentedItem
+
+enum class Range { Day, Week, Month, Year }
+
+var range by remember { mutableStateOf(Range.Week) }
+val rangeItems = remember {
+    persistentListOf(
+        MochiSegmentedItem(Range.Day, "Day"),
+        MochiSegmentedItem(Range.Week, "Week"),
+        MochiSegmentedItem(Range.Month, "Month"),
+        MochiSegmentedItem(Range.Year, "Year"),
+    )
+}
+
+MochiSegmentedControl(
+    selected = range,
+    onValueChange = { range = it },
+    items = rangeItems,
+    modifier = Modifier.fillMaxWidth(),
+)
+```
+
 ## Parameters
 
-### MochiSegmentedControl
+### MochiSegmentedControl (generic, recommended)
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `selectedIndex` | `Int` | Required | Currently selected segment index (coerced to `0..items.lastIndex`; renders nothing when `items` is empty) |
-| `onSelect` | `(Int) -> Unit` | Required | Callback invoked with the newly selected segment index |
-| `items` | `ImmutableList<String>` | Required | Single-line segment labels |
+| `selected` | `T?` | Required | Currently selected value; when `null` or not present in `items`, no segment is selected (the thumb hides instead of clamping to the first segment) |
+| `onValueChange` | `(T) -> Unit` | Required | Callback invoked with the newly selected item's value; tapping the already-selected segment does not re-fire it |
+| `items` | `ImmutableList<MochiSegmentedItem<T>>` | Required | Segment items (value and label; see `MochiSegmentedItem` below) |
+| `modifier` | `Modifier` | `Modifier` | Modifier applied to the control |
+| `enabled` | `Boolean` | `true` | Controls the enabled state; lowers overall alpha to `0.38f` and disables pointer input when `false` |
+| `colors` | `MochiSegmentedColors` | `MochiSegmentedDefaults.colors()` | Track, thumb, selected label, unselected label, and thumb shadow colors |
+| `behavior` | `MochiSegmentedBehavior` | `MochiSegmentedDefaults.behavior()` | Height, segment padding, jelly stretch, trailing lag, press scale, and haptic profile |
+| `overflow` | `TextOverflow` | `TextOverflow.Ellipsis` | How label overflow is handled (ellipsizes at fixed width) |
+
+### MochiSegmentedItem
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `value` | `T` | Required | The item's business value, matched against `selected` by equality |
+| `label` | `String` | Required | Single-line segment label |
+| `icon` | `(@Composable (tint: Color) -> Unit)?` | `null` | Leading icon slot tinted by selection state (`selectedContent` when selected, `content` otherwise) |
+| `enabled` | `Boolean` | `true` | When `false`, the item cannot be tapped; hold-and-scrub skips it and releasing on it settles on the nearest enabled item |
+| `trailing` | `(@Composable () -> Unit)?` | `null` | Trailing content slot (such as a badge) |
+
+### MochiSegmentedControl (index-based, deprecated)
+
+The index-based `selectedIndex` / `onSelect` / `items: ImmutableList<String>` signature is kept but deprecated (`@Deprecated`); new code should use the generic overload above. Index-based parameter semantics:
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `selectedIndex` | `Int` | Required | Currently selected segment index (coerced to `0..items.lastIndex`; renders nothing when `items` is empty). Deprecated, use the generic overload |
+| `onSelect` | `(Int) -> Unit` | Required | Callback invoked with the newly selected segment index. Deprecated, use the generic overload |
+| `items` | `ImmutableList<String>` | Required | Single-line segment labels. Deprecated, use the generic overload |
 | `modifier` | `Modifier` | `Modifier` | Modifier applied to the control |
 | `enabled` | `Boolean` | `true` | Controls the enabled state; lowers overall alpha to `0.38f` and disables pointer input when `false` |
 | `colors` | `MochiSegmentedColors` | `MochiSegmentedDefaults.colors()` | Track, thumb, selected label, unselected label, and thumb shadow colors |

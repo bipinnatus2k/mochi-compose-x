@@ -24,6 +24,8 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import ui.feice.mochi.anim.MochiMotionTokens
@@ -34,18 +36,51 @@ import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.utils.MochiHapticProfile
 
 /**
- * 标签栏的一项。
+ * 标签栏的一项：[value] 是业务值（泛型 [MochiTabBar] 泛型版的选中态按它匹配），其余字段与下标版一致。
+ * @param value 业务值；下标版构造（只有文案和图标）里为 null，那时选中态只认下标
  * @param icon 图标，参数是当前该用的颜色（选中块经过时在两种颜色间连续过渡）
  * @param selectedIcon 选中时的图标（通常是实心版，iOS 的习惯）；选中块经过时和 [icon] 交叉淡入淡出。null = 一直用 [icon]
  * @param badge 图标右上角的角标：null = 没有，"" = 一个小红点，其他 = 红色胶囊里的文字（通常是数字）
  */
 @Immutable
-public class MochiTabItem(
+public class MochiTabItem<T>(
+    public val value: T?,
     public val label: String,
     public val selectedIcon: (@Composable (tint: Color) -> Unit)? = null,
     public val badge: String? = null,
     public val icon: @Composable (tint: Color) -> Unit,
-)
+) {
+    /**
+     * 只有文案和图标的下标版项（[value] = null）：与泛型化前的构造及字段逐字兼容，
+     * 选中态只认下标（泛型版按 value 匹配不到此项）。
+     * @param icon 图标，参数是当前该用的颜色（选中块经过时在两种颜色间连续过渡）
+     * @param selectedIcon 选中时的图标（通常是实心版，iOS 的习惯）；选中块经过时和 [icon] 交叉淡入淡出。null = 一直用 [icon]
+     * @param badge 图标右上角的角标：null = 没有，"" = 一个小红点，其他 = 红色胶囊里的文字（通常是数字）
+     */
+    public constructor(
+        label: String,
+        selectedIcon: (@Composable (tint: Color) -> Unit)? = null,
+        badge: String? = null,
+        icon: @Composable (tint: Color) -> Unit,
+    ) : this(null, label, selectedIcon, badge, icon)
+}
+
+/** 一组标签项转成下标版用的无业务值列表（泛型概念擦除到 [Any]，渲染只读文案与图标） */
+internal fun ImmutableList<MochiTabItem<*>>.toIndexItems(): ImmutableList<MochiTabItem<Any?>> {
+    val result = ArrayList<MochiTabItem<Any?>>(size)
+    for (item in this) {
+        result.add(
+            MochiTabItem<Any?>(
+                label = item.label,
+                value = null,
+                selectedIcon = item.selectedIcon,
+                badge = item.badge,
+                icon = item.icon,
+            ),
+        )
+    }
+    return result.toImmutableList()
+}
 
 /** 标签栏配色 */
 @Immutable

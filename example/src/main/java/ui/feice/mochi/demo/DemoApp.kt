@@ -52,16 +52,16 @@ fun DemoApp(controller: ThemeController, modifier: Modifier = Modifier) {
 private fun HomeScreen(controller: ThemeController, modifier: Modifier = Modifier) {
     val tabs = remember {
         persistentListOf(
-            MochiTabItem("组件", selectedIcon = {
+            MochiTabItem<Any?>("组件", selectedIcon = {
                 Glyph(DemoIcons.GRID, it, size = 22, filled = true)
             }) { Glyph(DemoIcons.GRID, it, size = 22) },
-            MochiTabItem("效果", selectedIcon = {
+            MochiTabItem<Any?>("效果", selectedIcon = {
                 Glyph(DemoIcons.EFFECTS, it, size = 22, filled = true)
             }) { Glyph(DemoIcons.EFFECTS, it, size = 22) },
-            MochiTabItem("导航", selectedIcon = {
+            MochiTabItem<Any?>("导航", selectedIcon = {
                 Glyph(DemoIcons.NAVIGATION, it, size = 22, filled = true)
             }) { Glyph(DemoIcons.NAVIGATION, it, size = 22) },
-            MochiTabItem("主题", selectedIcon = {
+            MochiTabItem<Any?>("主题", selectedIcon = {
                 Glyph(DemoIcons.PALETTE, it, size = 22, filled = true)
             }) { Glyph(DemoIcons.PALETTE, it, size = 22) },
         )

@@ -153,13 +153,71 @@ Box(Modifier.fillMaxSize()) {
 
 Both `icon` and `selectedIcon` receive the live interpolated `tint` color, which transitions continuously between `colors.content` and `colors.selectedContent` as the indicator crosses each tab. Pass `tint` directly to `MochiIonicon`.
 
-### MochiTabBar Parameters
+New code should use the generic overload: state holds the business value instead of an index, and each tab is a `MochiTabItem<T>` carrying a `value`. The index-based constructor (label and icons only, `value = null`) is kept but deprecated; with it, selection follows the index only.
+
+```kotlin
+enum class MainTab { Home, Search, Profile }
+
+var mainTab by rememberSaveable { mutableStateOf(MainTab.Home) }
+val tabItems = remember {
+    persistentListOf(
+        MochiTabItem(
+            value = MainTab.Home,
+            label = "Home",
+            selectedIcon = { tint -> MochiIonicon("home", tint = tint, style = MochiIconStyle.Filled) },
+        ) { tint -> MochiIonicon("home-outline", tint = tint) },
+        MochiTabItem(
+            value = MainTab.Search,
+            label = "Search",
+            selectedIcon = { tint -> MochiIonicon("search", tint = tint, style = MochiIconStyle.Filled) },
+        ) { tint -> MochiIonicon("search-outline", tint = tint) },
+        MochiTabItem(
+            value = MainTab.Profile,
+            label = "Profile",
+            selectedIcon = { tint -> MochiIonicon("person", tint = tint, style = MochiIconStyle.Filled) },
+        ) { tint -> MochiIonicon("person-outline", tint = tint) },
+    )
+}
+
+MochiTabBar(
+    selected = mainTab,
+    onValueChange = { mainTab = it },
+    items = tabItems,
+    modifier = Modifier
+        .align(Alignment.BottomCenter)
+        .padding(horizontal = 24.dp, vertical = 12.dp),
+    scrollBehavior = scrollBehavior,
+)
+```
+
+### MochiTabBar Parameters (generic, recommended)
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `selectedIndex` | `Int` | Required | Active tab index (clamped internally to `0..items.lastIndex`) |
-| `onSelect` | `(Int) -> Unit` | Required | Invoked when a different tab is tapped or settled on after press-and-slide |
-| `items` | `ImmutableList<MochiTabItem>` | Required | Tab definitions; renders nothing if empty |
+| `selected` | `T?` | Required | Currently selected value; when `null` or absent from `items`, it converts to `-1` and forwards to the index-based overload, rendering the first item, and the no-match itself does not invoke `onValueChange` |
+| `onValueChange` | `(T) -> Unit` | Required | Invoked with the settled item's `MochiTabItem.value` when a different tab is tapped or settled on after press-and-slide |
+| `items` | `ImmutableList<MochiTabItem<T>>` | Required | Tab definitions; renders nothing if empty |
+| `modifier` | `Modifier` | `Modifier` | Outer container modifier (`mochiNavOccluder()` is applied internally) |
+| `enabled` | `Boolean` | `true` | Enables touch input |
+| `scrollBehavior` | `MochiTabBarScrollBehavior?` | `null` | Scroll-collapse controller; stays expanded when `null` |
+| `colors` | `MochiTabBarColors` | `MochiTabBarDefaults.colors()` | Container, indicator, content, shadow, and badge colors |
+| `behavior` | `MochiTabBarBehavior` | `MochiTabBarDefaults.behavior()` | Dimensions, jelly and metaball parameters, haptics, and label mode |
+| `windowInsets` | `WindowInsets` | `MochiTabBarDefaults.windowInsets` | Clears the bottom navigation bar by default; pass `WindowInsets(0)` inside non-fullscreen containers |
+| `onReselect` | `((Int) -> Unit)?` | `null` | Invoked with the index when tapping or releasing on the already-selected tab (typically to scroll to top) |
+| `search` | `MochiTabBarSearch?` | `null` | Detached circular search button on the right; omitted when `null` |
+| `accessory` | `(@Composable (inline: Boolean) -> Unit)?` | `null` | Capsule accessory above the bar; `inline` becomes `true` when collapsed into the bar row |
+| `material` | `MochiGlass?` | `MochiTheme.materials.bar` | Liquid glass material; switches to the glass tab bar when non-null |
+| `backdrop` | `MochiBackdrop?` | `LocalMochiBackdrop.current` | Backdrop source sampled by the glass material; see [iOS Appearance and Glass Materials](../guide/ios-theme.md) |
+
+### MochiTabBar Parameters (index-based, deprecated)
+
+The index-based `selectedIndex` / `onSelect` / `items: ImmutableList<MochiTabItem<Any?>>` signature is kept but deprecated (`@Deprecated`); new code should use the generic overload above.
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `selectedIndex` | `Int` | Required | Active tab index (clamped internally to `0..items.lastIndex`). Deprecated, use the generic overload |
+| `onSelect` | `(Int) -> Unit` | Required | Invoked when a different tab is tapped or settled on after press-and-slide. Deprecated, use the generic overload |
+| `items` | `ImmutableList<MochiTabItem<Any?>>` | Required | Tab definitions; renders nothing if empty. Deprecated, use the generic overload |
 | `modifier` | `Modifier` | `Modifier` | Outer container modifier (`mochiNavOccluder()` is applied internally) |
 | `enabled` | `Boolean` | `true` | Enables touch input |
 | `scrollBehavior` | `MochiTabBarScrollBehavior?` | `null` | Scroll-collapse controller; stays expanded when `null` |
@@ -176,6 +234,7 @@ Both `icon` and `selectedIcon` receive the live interpolated `tint` color, which
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
+| `value` | `T?` | Required (generic constructor) | The item's business value; the generic `MochiTabBar` matches `selected` against it and reports it back. The index-based constructor sets it to `null`, when selection follows the index only (that constructor is kept, but new code should use the generic form) |
 | `label` | `String` | Required | Tab title (`10.sp` Semibold stacked, `13.sp` Semibold inline) and accessibility `Role.Tab` label |
 | `selectedIcon` | `(@Composable (tint: Color) -> Unit)?` | `null` | Selected-state icon (typically filled); falls back to `icon` when `null` |
 | `badge` | `String?` | `null` | Top-right badge: `null` hides it, `""` draws a `10.dp` dot, non-empty text draws an `18.dp` capsule |

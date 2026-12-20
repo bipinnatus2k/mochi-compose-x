@@ -42,6 +42,49 @@ MochiDropdown(
 }
 ```
 
+新代码选用值模型更省事：单选泛型版直接持有业务值（`selected` / `onValueChange`），多选版 `MochiMultiDropdown` 持有选中集合并可配置选完不收起。下拉的下标版没有标记废弃，仍可正常使用；两种选中态不要混用（单选只认 `selectedIndex`、多选只认 `checked`，`MochiMultiDropdown` 会按选中集重算每项的 `checked`，不要再自己给 `MochiItem.checked`）。每一项给 `value` 就按值匹配并回调值，不给则回退用 `label` 当值（这时类型一般是 `String`）。
+
+```kotlin
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.collections.immutable.persistentSetOf
+import ui.feice.mochi.basic.MochiMultiDropdown
+
+enum class SortKey { Recent, Name, Size }
+
+var sortKey by remember { mutableStateOf(SortKey.Recent) }
+val sortItems = remember {
+    persistentListOf(
+        MochiItem(label = "最近", value = SortKey.Recent),
+        MochiItem(label = "名称", value = SortKey.Name),
+        MochiItem(label = "大小", value = SortKey.Size),
+    )
+}
+
+// 泛型单选：状态直接是业务值，不用再维护下标
+MochiDropdown(
+    expanded = expanded,
+    onExpandedChange = { expanded = it },
+    selected = sortKey,
+    onValueChange = { sortKey = it },
+    items = sortItems,
+) {
+    Text("排序：${sortItems.first { it.value == sortKey }.label}")
+}
+
+// 泛型多选：选中集走 selectedValues / onSelectionChange；dismissOnSelect = false 时选完不收起，可连选
+var picked by remember { mutableStateOf(persistentSetOf<SortKey>()) }
+MochiMultiDropdown(
+    expanded = expanded,
+    onExpandedChange = { expanded = it },
+    selectedValues = picked,
+    onSelectionChange = { picked = it },
+    items = sortItems,
+    dismissOnSelect = false,
+) {
+    Text("已选 ${picked.size} 项")
+}
+```
+
 无选中态的操作菜单（省略 `selectedIndex`，可配置图标、分组分隔线与危险操作项）：
 
 ```kotlin
@@ -79,7 +122,56 @@ MochiIconDropdown(
 
 ## 参数
 
-### MochiDropdown
+### MochiDropdown（泛型单选，推荐）
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `expanded` | `Boolean` | 必填 | 菜单是否展开 |
+| `onExpandedChange` | `(Boolean) -> Unit` | 必填 | 展开或收起请求回调 |
+| `selected` | `T?` | 必填 | 当前选中值；按 `item.value == selected` 找选中项（`value` 为 `null` 的项回退按 `label` 匹配），找不到（含 `null`）就没有选中项 |
+| `onValueChange` | `(T) -> Unit` | 必填 | 选定一项时回调它的值（`value` 为 `null` 时回调 `label`；取不到 `T` 的项不回调，但菜单照常收起） |
+| `items` | `ImmutableList<MochiItem>` | 必填 | 菜单项列表（使用 `persistentListOf(...)` 构造；每一项的 `value` 应为 `T`，或全部不给值、用 `label` 当 `String` 值） |
+| `modifier` | `Modifier` | `Modifier` | 作用于触发按钮的修饰符 |
+| `enabled` | `Boolean` | `true` | 是否启用；为 `false` 时按钮不透明度降至 `0.38f` 且忽略手势 |
+| `colors` | `MochiDropdownColors` | `MochiDropdownDefaults.dropdownColors()` | 按钮、面板、选中项、滑动高亮、按压发光与阴影配色 |
+| `behavior` | `MochiDropdownBehavior` | `MochiDropdownDefaults.behavior()` | 展开定位模式、触发手势、选项排版、触感与水平对齐方式 |
+| `physics` | `MochiDropdownPhysics` | `MochiDropdownDefaults.physics()` | G2 连续曲率平滑度与面板外橡皮筋拉出上限（另含供 [`MochiPopoverBox`](popover.md) 使用的融球与果冻参数） |
+| `motion` | `MochiMotion` | `MochiTheme.motionScheme.menu` | 动画配置（液态玻璃模式下默认解析为 `MochiMotions.Ios27Menu`）；控制菜单项错开显影（`stagger`），并驱动 `MochiPopoverBox` 的弹簧曲线 |
+| `menuWidth` | `Dp` | `MochiDropdownDefaults.MenuWidth` | 面板基准宽度（实际宽度不小于触发按钮宽度，且不超过屏幕可用宽度） |
+| `buttonPadding` | `PaddingValues` | `MochiDropdownDefaults.ButtonPadding` | 按钮内容内边距 |
+| `buttonMinWidth` | `Dp` | `0.dp` | 按钮最小宽度 |
+| `buttonMinHeight` | `Dp` | `MochiDropdownDefaults.ButtonMinHeight` | 按钮最小高度 |
+| `buttonCornerRadius` | `Dp` | `MochiDropdownDefaults.ButtonCornerRadius` | 按钮圆角半径，默认胶囊；与圆角矩形控件（如键盘按键）并排时可传入相同圆角 |
+| `onClick` | `(() -> Unit)?` | `null` | 配合 `MochiTrigger.LongPress` 使用的轻点回调：轻点执行 `onClick`，长按展开菜单 |
+| `buttonContent` | `@Composable RowScope.() -> Unit` | 必填 | 按钮内容插槽，`LocalContentColor` 已设为 `colors.buttonContentColor` |
+
+### MochiMultiDropdown（泛型多选）
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `expanded` | `Boolean` | 必填 | 菜单是否展开 |
+| `onExpandedChange` | `(Boolean) -> Unit` | 必填 | 展开或收起请求回调 |
+| `selectedValues` | `ImmutableSet<T>` | 必填 | 当前选中集；内部按 `item.value in selectedValues`（`value` 为 `null` 的项回退按 `label`）重算每项 `checked`，传入的 `MochiItem.checked` 会被覆盖 |
+| `onSelectionChange` | `(ImmutableSet<T>) -> Unit` | 必填 | 选或取消一项时回调翻转后的完整集合（取不到 `T` 的项不回调） |
+| `items` | `ImmutableList<MochiItem>` | 必填 | 菜单项列表（每一项的 `value` 应为 `T`，或全部不给值、用 `label` 当 `String` 值） |
+| `modifier` | `Modifier` | `Modifier` | 作用于触发按钮的修饰符 |
+| `enabled` | `Boolean` | `true` | 是否启用；为 `false` 时按钮不透明度降至 `0.38f` 且忽略手势 |
+| `dismissOnSelect` | `Boolean` | `true` | 选完一项是否收起菜单；`false` 时选完不收起，可连续多选（外点或返回键仍收起） |
+| `colors` | `MochiDropdownColors` | `MochiDropdownDefaults.dropdownColors()` | 按钮、面板、选中项、滑动高亮、按压发光与阴影配色 |
+| `behavior` | `MochiDropdownBehavior` | `MochiDropdownDefaults.behavior()` | 展开定位模式、触发手势、选项排版、触感与水平对齐方式 |
+| `physics` | `MochiDropdownPhysics` | `MochiDropdownDefaults.physics()` | G2 连续曲率平滑度与面板外橡皮筋拉出上限（另含供 [`MochiPopoverBox`](popover.md) 使用的融球与果冻参数） |
+| `motion` | `MochiMotion` | `MochiTheme.motionScheme.menu` | 动画配置（液态玻璃模式下默认解析为 `MochiMotions.Ios27Menu`）；控制菜单项错开显影（`stagger`），并驱动 `MochiPopoverBox` 的弹簧曲线 |
+| `menuWidth` | `Dp` | `MochiDropdownDefaults.MenuWidth` | 面板基准宽度（实际宽度不小于触发按钮宽度，且不超过屏幕可用宽度） |
+| `buttonPadding` | `PaddingValues` | `MochiDropdownDefaults.ButtonPadding` | 按钮内容内边距 |
+| `buttonMinWidth` | `Dp` | `0.dp` | 按钮最小宽度 |
+| `buttonMinHeight` | `Dp` | `MochiDropdownDefaults.ButtonMinHeight` | 按钮最小高度 |
+| `buttonCornerRadius` | `Dp` | `MochiDropdownDefaults.ButtonCornerRadius` | 按钮圆角半径，默认胶囊；与圆角矩形控件（如键盘按键）并排时可传入相同圆角 |
+| `onClick` | `(() -> Unit)?` | `null` | 配合 `MochiTrigger.LongPress` 使用的轻点回调：轻点执行 `onClick`，长按展开菜单 |
+| `buttonContent` | `@Composable RowScope.() -> Unit` | 必填 | 按钮内容插槽，`LocalContentColor` 已设为 `colors.buttonContentColor` |
+
+### MochiDropdown（下标版，保留）
+
+下标版签名没有标记废弃，仍可正常使用；新代码按场景选用上面的泛型版。下标版参数语义如下：
 
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
@@ -127,6 +219,7 @@ MochiIconDropdown(
 | `checked` | `Boolean` | `false` | 是否显示勾选标记；二级子菜单无 `selectedIndex`，通过该字段标记当前生效项（一级菜单中与 `selectedIndex` 叠加生效） |
 | `onClick` | `(() -> Unit)?` | `null` | 菜单项独立点击回调；在一级菜单中早于 `onItemClick` 执行，在子菜单中作为唯一回调 |
 | `panel` | `(@Composable ColumnScope.(close: () -> Unit) -> Unit)?` | `null` | 自定义二级面板内容（行尾显示 `›`，调用 `close()` 关闭整个菜单）；仅在[上下文菜单](context-menu.md)中生效 |
+| `value` | `Any?` | `null` | 该项的业务值（泛型单选 / 多选下拉用）：给值就按值算选中、回调传值，不给就回退用 `label`；下标版签名忽略它。类型擦除为 `Any?`，泛型入口靠类型转换取出 |
 
 ### MochiDropdownBehavior
 

@@ -47,6 +47,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextMotion
@@ -285,6 +286,7 @@ internal fun MochiList(
                         )
                         .semantics(mergeDescendants = true) {
                             role = Role.Button
+                            if (selected) this.selected = true
                             if (!itemEnabled) disabled()
                             onClick {
                                 if (itemEnabled) {

@@ -131,7 +131,7 @@ public object MochiTabScaffoldDefaults {
  */
 @Composable
 public fun MochiTabScaffold(
-    items: ImmutableList<MochiTabItem>,
+    items: ImmutableList<MochiTabItem<Any?>>,
     modifier: Modifier = Modifier,
     state: MochiTabScaffoldState = rememberMochiTabScaffoldState(),
     onSelect: (Int) -> Unit = {},
@@ -201,6 +201,7 @@ public fun MochiTabScaffold(
             }
         }
         CompositionLocalProvider(LocalTabBarLink provides link) {
+            @Suppress("DEPRECATION")
             MochiTabBar(
                 selectedIndex = state.selectedIndex,
                 onSelect = select,

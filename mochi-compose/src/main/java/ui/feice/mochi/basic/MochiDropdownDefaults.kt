@@ -27,6 +27,8 @@ import ui.feice.mochi.utils.MochiHapticProfile
  *   比如一排排表情回应、颜色格子。参数 close 关掉整个菜单。行尾同样显示 ›；目前只有 MochiContextMenu 支持
  * @param checked 显示对勾（二级菜单里没有 selectedIndex，用它标出当前值；一级菜单里和 selectedIndex 叠加）
  * @param onClick 选中这一项时执行；一级菜单里在 onItemClick 之前执行，二级菜单里只有它
+ * @param value 这一项的值（泛型下拉 [MochiDropdown] / [MochiMultiDropdown] 用）：给值就按值算选中、回调传值，
+ *   不给就回退到 [label]；老签名（selectedIndex）忽略它。类型擦除为 [Any]，泛型入口靠类型转换取出，见那边契约
  */
 @Immutable
 public class MochiItem(
@@ -38,6 +40,7 @@ public class MochiItem(
     public val checked: Boolean = false,
     public val onClick: (() -> Unit)? = null,
     public val panel: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
+    public val value: Any? = null,
 ) {
     /** 选中后不关菜单、弹出二级菜单或自定义面板 */
     internal val opensLevel: Boolean get() = submenu != null || panel != null

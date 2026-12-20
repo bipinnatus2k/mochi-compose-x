@@ -87,7 +87,7 @@ fun TabBarPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
                 "我的" -> ""
                 else -> null
             }
-            MochiTabItem(label, selectedIcon = {
+            MochiTabItem<Any?>(label, selectedIcon = {
                 Glyph(glyph, it, size = 22, filled = true)
             }, badge = badge) { Glyph(glyph, it, size = 22) }
         }.toImmutableList()
