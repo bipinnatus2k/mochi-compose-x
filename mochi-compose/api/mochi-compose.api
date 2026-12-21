@@ -2051,6 +2051,10 @@ public final class ui/feice/mochi/list/MochiIndexBarKt {
 	public static final fun MochiIndexBar (Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
 
+public final class ui/feice/mochi/list/MochiLazyColumnKt {
+	public static final fun MochiLazyColumn-gMrHQkA (Landroidx/compose/ui/Modifier;Landroidx/compose/foundation/lazy/LazyListState;Landroidx/compose/foundation/layout/PaddingValues;ZLandroidx/compose/ui/Alignment$Horizontal;Landroidx/compose/foundation/gestures/FlingBehavior;ZFLkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;II)V
+}
+
 public final class ui/feice/mochi/list/MochiLazyItemDefaults {
 	public static final field $stable I
 	public static final field INSTANCE Lui/feice/mochi/list/MochiLazyItemDefaults;
@@ -2061,8 +2065,8 @@ public final class ui/feice/mochi/list/MochiLazyItemDefaults {
 
 public final class ui/feice/mochi/list/MochiLazyListSectionKt {
 	public static final fun getLocalMochiListItemSpacing ()Landroidx/compose/runtime/ProvidableCompositionLocal;
-	public static final fun mochiListSection (Landroidx/compose/foundation/lazy/LazyListScope;Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Lui/feice/mochi/list/MochiListColors;Lkotlin/jvm/functions/Function1;)V
-	public static synthetic fun mochiListSection$default (Landroidx/compose/foundation/lazy/LazyListScope;Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Lui/feice/mochi/list/MochiListColors;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
+	public static final fun mochiListSection (Landroidx/compose/foundation/lazy/LazyListScope;Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Lui/feice/mochi/list/MochiListColors;ZZLkotlin/jvm/functions/Function1;)V
+	public static synthetic fun mochiListSection$default (Landroidx/compose/foundation/lazy/LazyListScope;Ljava/lang/Object;Ljava/lang/String;Ljava/lang/String;Lui/feice/mochi/list/MochiListColors;ZZLkotlin/jvm/functions/Function1;ILjava/lang/Object;)V
 	public static final fun rows (Lui/feice/mochi/list/MochiListSectionScope;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;)V
 	public static synthetic fun rows$default (Lui/feice/mochi/list/MochiListSectionScope;Ljava/util/List;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function3;ILjava/lang/Object;)V
 }
@@ -2081,6 +2085,11 @@ public final class ui/feice/mochi/list/MochiListColors {
 	public final fun getHighlight-0d7_KjU ()J
 	public final fun getSecondary-0d7_KjU ()J
 	public fun hashCode ()I
+}
+
+public final class ui/feice/mochi/list/MochiListControlRowsKt {
+	public static final fun MochiStepperRow (Ljava/lang/String;ILkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Ljava/lang/String;Lkotlin/ranges/IntRange;Lkotlin/jvm/functions/Function2;Lui/feice/mochi/list/MochiListLeadingStyle;ZLui/feice/mochi/list/MochiListColors;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MochiSwitchRow (Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lui/feice/mochi/list/MochiListLeadingStyle;ZLui/feice/mochi/list/MochiListColors;Lui/feice/mochi/basic/MochiSwitchColors;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class ui/feice/mochi/list/MochiListDefaults {
@@ -2105,17 +2114,24 @@ public final class ui/feice/mochi/list/MochiListDefaults {
 
 public final class ui/feice/mochi/list/MochiListEditState {
 	public static final field $stable I
+	public static final field Companion Lui/feice/mochi/list/MochiListEditState$Companion;
 	public final fun clear ()V
 	public final fun getEditing ()Z
 	public final fun getSelected ()Ljava/util/List;
 	public final fun isSelected (Ljava/lang/Object;)Z
+	public final fun retain (Ljava/util/Collection;)V
 	public final fun selectAll (Ljava/util/Collection;)V
 	public final fun setEditing (Z)V
 	public final fun toggle (Ljava/lang/Object;)V
 }
 
+public final class ui/feice/mochi/list/MochiListEditState$Companion {
+	public final fun getSaver ()Landroidx/compose/runtime/saveable/Saver;
+}
+
 public final class ui/feice/mochi/list/MochiListExtrasKt {
-	public static final fun MochiListDisclosure (Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lui/feice/mochi/list/MochiListColors;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MochiListDisclosure (Ljava/lang/String;Landroidx/compose/ui/Modifier;ZLjava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;ZLui/feice/mochi/list/MochiListColors;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun MochiListDisclosure (Ljava/lang/String;ZLkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;ZLui/feice/mochi/list/MochiListColors;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun MochiListPickerRow (Ljava/lang/String;Ljava/lang/Object;Lkotlin/jvm/functions/Function1;Lkotlinx/collections/immutable/ImmutableList;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function2;ZLui/feice/mochi/list/MochiListColors;Lui/feice/mochi/list/MochiListLeadingStyle;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun MochiListPickerRow (Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;ILkotlin/jvm/functions/Function1;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function2;ZLui/feice/mochi/list/MochiListColors;Lui/feice/mochi/list/MochiListLeadingStyle;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
 	public static final fun MochiSelectableRow (Lui/feice/mochi/list/MochiListEditState;Ljava/lang/Object;Ljava/lang/String;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lui/feice/mochi/list/MochiListColors;Landroidx/compose/runtime/Composer;II)V
@@ -2128,7 +2144,7 @@ public final class ui/feice/mochi/list/MochiListKt {
 	public static final fun MochiListSectionFooter-FNF3uiM (Ljava/lang/String;Landroidx/compose/ui/Modifier;JLandroidx/compose/runtime/Composer;II)V
 	public static final fun MochiListSectionHeader-FNF3uiM (Ljava/lang/String;Landroidx/compose/ui/Modifier;JLandroidx/compose/runtime/Composer;II)V
 	public static final fun getLocalMochiListSupportingTextGap ()Landroidx/compose/runtime/ProvidableCompositionLocal;
-	public static final fun mochiListDivider-3ABfNKs (Landroidx/compose/ui/Modifier;F)Landroidx/compose/ui/Modifier;
+	public static final fun mochiListDivider-ziNgDLE (Landroidx/compose/ui/Modifier;FLandroidx/compose/runtime/Composer;I)Landroidx/compose/ui/Modifier;
 }
 
 public final class ui/feice/mochi/list/MochiListLeadingStyle : java/lang/Enum {
@@ -2148,7 +2164,7 @@ public final class ui/feice/mochi/list/MochiListPickerOption {
 
 public final class ui/feice/mochi/list/MochiListRowKt {
 	public static final fun MochiListButton (Ljava/lang/String;Lkotlin/jvm/functions/Function0;Landroidx/compose/ui/Modifier;ZZLui/feice/mochi/list/MochiListColors;Landroidx/compose/runtime/Composer;II)V
-	public static final fun MochiListRow-uwHujV0 (Ljava/lang/String;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ZZZZZLui/feice/mochi/list/MochiListColors;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lui/feice/mochi/list/MochiListLeadingStyle;FLandroidx/compose/runtime/Composer;III)V
+	public static final fun MochiListRow-epVZztw (Ljava/lang/String;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;ZZZZZLui/feice/mochi/list/MochiListColors;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Lui/feice/mochi/list/MochiListLeadingStyle;FLui/feice/mochi/list/MochiListValuePlacement;IILkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;IIII)V
 }
 
 public abstract interface class ui/feice/mochi/list/MochiListSectionScope {
@@ -2171,8 +2187,18 @@ public final class ui/feice/mochi/list/MochiListStatusChipKt {
 	public static final fun MochiListStatusChip-jA1GFJw (Ljava/lang/String;Landroidx/compose/ui/Modifier;Lkotlin/jvm/functions/Function3;JJLandroidx/compose/runtime/Composer;II)V
 }
 
+public final class ui/feice/mochi/list/MochiListValuePlacement : java/lang/Enum {
+	public static final field Auto Lui/feice/mochi/list/MochiListValuePlacement;
+	public static final field End Lui/feice/mochi/list/MochiListValuePlacement;
+	public static final field Inline Lui/feice/mochi/list/MochiListValuePlacement;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lui/feice/mochi/list/MochiListValuePlacement;
+	public static fun values ()[Lui/feice/mochi/list/MochiListValuePlacement;
+}
+
 public final class ui/feice/mochi/list/MochiReorderKt {
 	public static final fun mochiReorderable-xwkQ0AY (Landroidx/compose/ui/Modifier;Lui/feice/mochi/list/MochiReorderState;Ljava/lang/Object;IJ)Landroidx/compose/ui/Modifier;
+	public static synthetic fun mochiReorderable-xwkQ0AY$default (Landroidx/compose/ui/Modifier;Lui/feice/mochi/list/MochiReorderState;Ljava/lang/Object;IJILjava/lang/Object;)Landroidx/compose/ui/Modifier;
 	public static final fun rememberMochiReorderState (Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)Lui/feice/mochi/list/MochiReorderState;
 }
 
@@ -2194,8 +2220,21 @@ public final class ui/feice/mochi/list/MochiSwipeAction {
 	public final fun getRemovesRow ()Z
 }
 
+public final class ui/feice/mochi/list/MochiSwipeActionDefaults {
+	public static final field $stable I
+	public static final field INSTANCE Lui/feice/mochi/list/MochiSwipeActionDefaults;
+	public final fun archive (Lkotlin/jvm/functions/Function0;Ljava/lang/String;ZLkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)Lui/feice/mochi/list/MochiSwipeAction;
+	public final fun delete (Lkotlin/jvm/functions/Function0;Ljava/lang/String;ZLkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;II)Lui/feice/mochi/list/MochiSwipeAction;
+}
+
+public class ui/feice/mochi/list/MochiSwipeRowGroupState {
+	public static final field $stable I
+}
+
 public final class ui/feice/mochi/list/MochiSwipeRowKt {
 	public static final fun MochiSwipeRow-gwu6o58 (Ljava/util/List;Landroidx/compose/ui/Modifier;Ljava/util/List;ZFFFJLui/feice/mochi/utils/MochiHapticProfile;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+	public static final fun getLocalMochiSwipeRowGroup ()Landroidx/compose/runtime/ProvidableCompositionLocal;
+	public static final fun rememberMochiSwipeRowGroupState (Landroidx/compose/runtime/Composer;I)Lui/feice/mochi/list/MochiSwipeRowGroupState;
 }
 
 public final class ui/feice/mochi/navigation/ComposableSingletons$MochiBackButtonKt {

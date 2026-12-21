@@ -61,6 +61,17 @@ public class MochiReorderState internal constructor() {
     /** 各行在父布局里的位置（key → 顶部 / 高度 / 下标） */
     internal val geoms = HashMap<Any, RowGeom>()
 
+    /** index=-1 自动推导时的放置计数，只增，保证推导出的下标互不重复 */
+    internal var placementSequence = 0
+
+    /** 自动推导取下一个未被占用的下标：不小于历次推导值、也不与已登记（含显式）的下标撞号 */
+    internal fun nextPlacementIndex(): Int {
+        val maxExisting = geoms.values.maxOfOrNull { it.index } ?: -1
+        val next = maxOf(placementSequence, maxExisting + 1)
+        placementSequence = next + 1
+        return next
+    }
+
     /** 列表共用一份震动反馈实例，避免每行各自持有 MochiHaptics */
     internal var haptics: MochiHaptics? = null
 
@@ -207,10 +218,15 @@ public fun rememberMochiReorderState(onMove: (from: Int, to: Int) -> Unit): Moch
 }
 
 /**
- * 让这一行可以长按拖动排序。同一个父布局里的所有行用同一个 [state]；[key] 要稳定（跟着数据走，不是下标），
- * [index] 是它现在的下标。[liftedColor] 是浮起时整行的底色（一般是卡片底色），浮起的行盖住下面的内容。
+ * 让这一行可以长按拖动排序。同一个父布局里的所有行用同一个 [state]；[key] 要稳定（跟着数据走，不是下标）。
+ * [liftedColor] 是浮起时整行的底色（一般是卡片底色），浮起的行盖住下面的内容。
+ *
+ * @param index 这一行现在的下标。传 -1（默认）时自动推导：优先用 [MochiReorderState] 里同 [key] 已登记的下标，
+ * 没有则按该行在父布局中的放置顺序取下一个未被占用的序号——只保证同一次放置内的相对顺序与互不重复。
+ * 显式传 >= 0 时优先用显式值；此前四参显式传 index 的调用行为不变。数据频繁增删、或在已有行上方插入时，
+ * 推导下标可能与当前顺序对不上，这种场景请显式传 [index]（或重建 state）。
  */
-public fun Modifier.mochiReorderable(state: MochiReorderState, key: Any, index: Int, liftedColor: Color): Modifier =
+public fun Modifier.mochiReorderable(state: MochiReorderState, key: Any, index: Int = -1, liftedColor: Color): Modifier =
     this then ReorderElement(state, key, index, liftedColor)
 
 private class ReorderElement(val state: MochiReorderState, val key: Any, val index: Int, val liftedColor: Color) :
@@ -237,10 +253,19 @@ private class ReorderElement(val state: MochiReorderState, val key: Any, val ind
         node.index = index
         node.liftedColor = liftedColor
         val existing = state.geoms[key]
+        // index=-1 时沿用已登记下标，未登记则留待 onPlaced 按放置顺序推导；显式值优先
+        val geomIndex = if (index >= 0) {
+            index
+        } else if (existing != null) {
+            existing.index
+        } else {
+            -1
+        }
         if (existing != null) {
-            existing.index = index
+            if (geomIndex >= 0) existing.index = geomIndex
         } else if (identityChanged && node.hasPlaced) {
-            state.geoms[key] = RowGeom(node.lastTop, node.lastHeight, index)
+            val resolved = if (geomIndex >= 0) geomIndex else state.nextPlacementIndex()
+            state.geoms[key] = RowGeom(node.lastTop, node.lastHeight, resolved)
         }
     }
 
@@ -327,12 +352,20 @@ private class ReorderNode(initialState: MochiReorderState, var key: Any, initial
         lastTop = top
         lastHeight = height
         val g = state.geoms[key]
+        // index=-1：优先复用同 key 已登记下标，未登记则按本次放置顺序计数推导（nextPlacementIndex 保证不撞号）
+        val resolved = when {
+            index >= 0 -> index
+            g != null -> g.index
+            else -> state.nextPlacementIndex()
+        }
+        // 推导结果回写节点下标：snapshotFlow 的 shiftOf 按节点 index 取值让位偏移，须与 geoms 一致
+        if (index != resolved) this.index = resolved
         if (g == null) {
-            state.geoms[key] = RowGeom(top, height, index)
+            state.geoms[key] = RowGeom(top, height, resolved)
         } else {
             g.top = top
             g.height = height
-            g.index = index
+            g.index = resolved
         }
     }
 

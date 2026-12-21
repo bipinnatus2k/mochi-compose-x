@@ -198,7 +198,14 @@ internal class ListCardClip {
     /** 子行已有逐帧高度动画时，当前卡片直接跟随；其他卡片不受影响。 */
     var heightAnimations by mutableIntStateOf(0)
 
-    fun needed(): Boolean = SwipeRowGroup.openCount > 0 || infos.any { (it?.pressValue ?: 0f) > 0f }
+    /**
+     * 卡片所在分组的滑动单开作用域（[LocalMochiSwipeRowGroup]）：非空时只看这一组有没有打开的行，
+     * 不再看进程级单例——两个独立分组里各开一行时，只有真打开了的那张卡需要圆角裁切。
+     * 由 ListCardImpl 组合时写入，普通（非作用域）路径恒为 null、回退此前全局单开行为。
+     */
+    var swipeGroup: MochiSwipeRowGroupState? = null
+
+    fun needed(): Boolean = (swipeGroup?.openCount ?: SwipeRowGroup.openCount) > 0 || infos.any { (it?.pressValue ?: 0f) > 0f }
 }
 
 // 卡片内部的布局协作：子行删除时只通知最近的卡片，避免全局关闭其他卡片的高度动画。
@@ -206,6 +213,9 @@ internal val LocalListCardClip = staticCompositionLocalOf<ListCardClip?> { null 
 
 // Swipe wrappers and inner rows share grouping/highlight metadata and publish measured insets.
 internal val LocalListRowGeometry = staticCompositionLocalOf<ListItemInfo?> { null }
+
+// 分组（或卡片）配色向下继承：行未显式传 colors 时用这一组，行显式传参优先；null = 不在分组里、行各自取默认
+internal val LocalMochiListSectionColors = staticCompositionLocalOf<MochiListColors?> { null }
 
 /**
  * 每一项告诉分组：分隔线从哪开始画、自己现在按下高亮到什么程度（按着时上下两条线跟着高亮一起淡出、淡回来，
@@ -275,8 +285,13 @@ internal object SwipeRowGroup {
 /**
  * 分组卡片里放自定义内容时，用它说明分隔线从哪开始（默认 16dp）。
  * MochiListRow 自己会设，不用再加。
+ * 必须在 `@Composable` 上下文中调用（内部用 [remember] 按 [inset] 缓存行信息对象，同一行跨重组复用同一个实例）。
  */
-public fun Modifier.mochiListDivider(inset: Dp): Modifier = layoutId(ListItemInfo(inset))
+@Composable
+public fun Modifier.mochiListDivider(inset: Dp): Modifier {
+    val info = remember(inset) { ListItemInfo(inset) }
+    return layoutId(info)
+}
 
 /**
  * iOS 设置那种分组卡片（inset grouped）：一张圆角卡片里一行一行排下来，行与行之间画细分隔线。
@@ -285,9 +300,11 @@ public fun Modifier.mochiListDivider(inset: Dp): Modifier = layoutId(ListItemInf
  * - 卡片接环境光：里面有东西被按下时，卡片边缘也被照亮一点
  * - 首行 / 末行依据文字、图标和控件的测量锚点分别留白；单行也遵守相同规则，不用整行高度的一半代替多行文字边界
  * - 里面可以放任意内容（信息卡、进度条），用 [mochiListDivider] 指定分隔线的起点
+ * - [colors] 同时作用于卡片、小标题 / 说明和未显式传 `colors` 的行；行显式传 `colors` 时优先于分组配色
  *
  * @param header 卡片上方的小标题
  * @param footer 卡片下方的说明
+ * @param colors 分组配色：卡片、小标题 / 说明以及未显式指定配色的行都用它
  * @param animateHeight 内容高度默认平滑变化；已有逐帧高度动画时可关闭
  */
 @Composable
@@ -338,7 +355,10 @@ public fun MochiListSectionFooter(text: String, modifier: Modifier = Modifier, c
     )
 }
 
-/** 只有卡片、没有小标题和说明的 [MochiListSection]。内容高度默认平滑变化，已有高度动画时可关闭 [animateHeight]。 */
+/**
+ * 只有卡片、没有小标题和说明的 [MochiListSection]。内容高度默认平滑变化，已有高度动画时可关闭 [animateHeight]。
+ * [colors] 同时作用于卡片和未显式传 `colors` 的行；行显式传 `colors` 时优先于卡片配色。
+ */
 @Composable
 public fun MochiListCard(
     modifier: Modifier = Modifier,
@@ -391,6 +411,10 @@ internal fun ListCardImpl(
     val leadPx = with(density) { MochiListDefaults.LeadingSize.toPx() }
     val needsClip = shape !== RectangleShape || animateHeight
     val clip = if (needsClip) remember { ListCardClip() } else null
+    // 滑动单开作用域：外层有人 provide（如页面给某组滑动行单独的单开范围）时透传进卡片，
+    // 卡片裁切只看本组打开状态（见 ListCardClip.swipeGroup）；未提供时恒为 null、行为与此前一致
+    val swipeGroup = LocalMochiSwipeRowGroup.current
+    clip?.swipeGroup = swipeGroup
     val heightModifier = if (animateHeight && clip != null) {
         val heightSpec = MochiTransition.current.spatial.let { remember(it) { it.forPixels() } }
         Modifier.mochiAnimateHeight(shape, enabled = clip.heightAnimations == 0, animationSpec = heightSpec)
@@ -399,10 +423,29 @@ internal fun ListCardImpl(
     }
     Layout(
         content = {
+            // 分组配色向下继承到行：行未显式传 colors 时用当前卡片这一组（非懒版入口即 MochiListSection / MochiListCard 传入的 colors）；
+            // clip == null 且不在行几何作用域内（懒版非首非末段）保持直接组合，不改变该热路径的零分配测量
+            // 有滑动单开作用域时同样把它透传进卡片（行读 LocalMochiSwipeRowGroup 分组单开），三路一致
             if (clip != null) {
-                CompositionLocalProvider(LocalListCardClip provides clip, LocalListRowGeometry provides null, content = content)
+                CompositionLocalProvider(
+                    LocalMochiListSectionColors provides colors,
+                    LocalListCardClip provides clip,
+                    LocalListRowGeometry provides null,
+                    LocalMochiSwipeRowGroup provides swipeGroup,
+                    content = content,
+                )
             } else if (LocalListRowGeometry.current != null) {
-                CompositionLocalProvider(LocalListRowGeometry provides null, content = content)
+                CompositionLocalProvider(
+                    LocalMochiListSectionColors provides colors,
+                    LocalListRowGeometry provides null,
+                    LocalMochiSwipeRowGroup provides swipeGroup,
+                    content = content,
+                )
+            } else if (swipeGroup != null) {
+                CompositionLocalProvider(
+                    LocalMochiSwipeRowGroup provides swipeGroup,
+                    content = content,
+                )
             } else {
                 content()
             }

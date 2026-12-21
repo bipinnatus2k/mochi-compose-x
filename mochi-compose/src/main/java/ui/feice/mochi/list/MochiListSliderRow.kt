@@ -35,9 +35,12 @@ import ui.feice.mochi.utils.MochiHapticProfile
  * 一个分组里有几个滑块（「强度」「偏移」）时给 [title]：标题和实时数值 [valueText] 在上面一行（共用基线，数值靠右、等宽数字），
  * 滑块在下面，[supportingText] 是滑块下面的一行说明；整块是同一行，分隔线、首末留白照常。不要自己用 Column 拼「文字行 + 滑块 + 说明」。
  *
+ * 只给 [valueText]（不给 [title] / [supportingText]）时同样走带文字行这一路：标题行只显示靠右的数值，
+ * 行高和给了标题时一致——单条滑块想显示当前值又不想加标题时直接传 [valueText] 即可，不需要先给个假标题。
+ *
  * @param leading / trailing 两端的图标（比如小喇叭、大喇叭），用次要色画
  * @param title 滑块调的是什么
- * @param valueText 当前值的文字（「45%」「120 ms」），拖动时跟着变；由调用方按单位格式化
+ * @param valueText 当前值的文字（「45%」「120 ms」），拖动时跟着变；由调用方按单位格式化。单独传（无标题）时数值靠右显示在标题行
  * @param supportingText 滑块下面的说明（「正值提前，负值延后」）
  * @param onValueChangeFinished 松手时调用（拖动中只改界面、松手再保存）
  * @param origin / gel / hapticProfile 见 [MochiSlider]
@@ -64,7 +67,7 @@ public fun MochiListSliderRow(
 ) {
     val info = remember { ListItemInfo(MochiListDefaults.RowPadding) }
     val grouped = LocalListCardClip.current != null
-    if (title != null || supportingText != null) {
+    if (title != null || supportingText != null || valueText != null) {
         TitledSliderRow(
             value, onValueChange, valueRange, steps, enabled, leading, trailing, colors, origin, gel, detents, title,
             valueText, supportingText, onValueChangeFinished, hapticProfile, info, grouped, modifier,
@@ -147,15 +150,20 @@ private fun TitledSliderRow(
             .shiftByRowCenter(info),
     ) {
         Spacer(Modifier.height(MochiListDefaults.RowVerticalPadding))
-        if (title != null) {
+        // 只传 valueText（无标题）时这一行也画，数值靠右，行高和有标题时一致
+        if (title != null || valueText != null) {
             Row(Modifier.fillMaxWidth()) {
-                ListText(
-                    title,
-                    style = body,
-                    color = colors.content.copy(alpha = alpha),
-                    maxLines = 1,
-                    modifier = Modifier.weight(1f).alignByBaseline(),
-                )
+                if (title != null) {
+                    ListText(
+                        title,
+                        style = body,
+                        color = colors.content.copy(alpha = alpha),
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f).alignByBaseline(),
+                    )
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
                 if (valueText != null) {
                     Text(
                         valueText,

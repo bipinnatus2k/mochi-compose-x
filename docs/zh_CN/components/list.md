@@ -6,6 +6,8 @@
 - **`MochiListRow`**：标准列表行。支持可选行首图标（图标块 `Tile` 或符号图标 `Symbol`）、单行省略标题、最多两行的副标题、标题旁状态点（`titleTrailing`）、右下角状态胶囊（`status`），以及行尾的值、转圈加载、自定义控件、对勾与导航箭头「›」。可点击行按下后延迟 `70ms` 点亮整行灰底高亮（避免触摸滚动时闪烁），松手后平滑淡出。
 - **`MochiListButton`**：仅含强调色或警示色文字的操作行，默认与普通纯文字行一致靠左对齐（`16dp`），传 `centered = true` 时居中显示（如独立成组的「退出登录」）。
 - **`MochiListCard`**：不含小标题与说明的纯卡片容器，适合组合自定义信息块与操作行；自定义子项通过 `Modifier.mochiListDivider(inset)` 声明下方分隔线的起点。
+- **`MochiSwitchRow` / `MochiStepperRow`**：标题行 + 行尾开关/步进器的专用行型，行与控件共用一个 `enabled`，整行不接管点击，点击反馈只落在控件上。
+- **`MochiLazyColumn`**：`LazyColumn` 的间距包装，`spacing` 同时是列表项间距与 `LocalMochiListItemSpacing` 的值，两处同源、不会对不齐（裸用 `LazyColumn + mochiListSection` 时需保证两处同值）。
 - **`MochiSwipeRow`**：支持左右滑动露出胶囊操作按钮的行包装容器，具备跟手拖拽、按位置与速度投影吸附、越过 `60%` 宽度直接触发首项操作，以及删除时连贯滑出并收起高度的物理动效。
 
 列表卡片属于页面正文容器，始终使用纯色分组表面，不受顶栏或菜单的液态玻璃开关影响。独立的转圈加载、进度条、环形进度与骨架占位（`MochiActivityIndicator`、`MochiProgressBar`、`MochiProgressRing`、`MochiSkeleton`，位于 `ui.feice.mochi.basic` 包）见[下拉刷新、空状态与加载进度](refresh.md)；仪表组件（`MochiGauge`、`MochiLinearGauge`）见[徽标、头像与仪表](badge.md)。
@@ -115,9 +117,10 @@ MochiLazyTitleScaffold(title = "来源", largeTitle = false) {
 
 接入 `mochiListSection` 时需遵循以下规则：
 
-- **键值唯一性**：分组 `key` 在同一 `LazyColumn` 内必须唯一。列表项的实际 key 由分组 `key` 与行的 `key` 拼接为字符串（`"mochi-section:$key:$rowKey"`），因此行 `key` 的 `toString()` 结果需彼此区分。
-- **跨项间距桥接（`LocalMochiListItemSpacing`）**：非末行会向下延伸覆盖列表的项间距以拼成连续卡片，该间距读取自 `LocalMochiListItemSpacing`（默认 `0.dp`）。`MochiLazyTitleScaffold`（及兼容旧名）已自动注入；若使用自定义 `LazyColumn` 并配置了 `Arrangement.spacedBy(x)`，需在外层包裹 `CompositionLocalProvider(LocalMochiListItemSpacing provides x)`。
-- **分组完整性**：避免在 `LazyColumn` 中每行单独套一个 `MochiListCard`（会变成一列分离的小卡片），也避免将 `MochiListSectionHeader` 单独拆成独立的列表项（会叠加上分组间距 `28dp`，导致小标题到卡片的距离变为 `38dp`，偏离规范的 `10dp`）。
+- **键值唯一性**：分组 `key` 在同一 `LazyColumn` 内必须唯一。列表项的实际 key 由分组 `key` 与行的 `key` 拼接为字符串（`"mochi-section:$key:$rowKey"`），因此行 `key` 的 `toString()` 结果需彼此区分；行未给 `key` 时按「分组 + 全局行序号」生成（`"mochi-section:$key#序号"`），同一分组多次重组保持稳定。
+- **跨项间距桥接（`LocalMochiListItemSpacing`）**：非末行会向下延伸覆盖列表的项间距以拼成连续卡片，该间距读取自 `LocalMochiListItemSpacing`（默认 `0.dp`）。`MochiLazyTitleScaffold`（及兼容旧名）已自动注入；若使用自定义 `LazyColumn` 并配置了 `Arrangement.spacedBy(x)`，需在外层包裹 `CompositionLocalProvider(LocalMochiListItemSpacing provides x)`。也可直接用 **`MochiLazyColumn(spacing = x)`**：它同时是列表的 `Arrangement.spacedBy(spacing)` 与 `LocalMochiListItemSpacing` 的提供值，两处同源、不会对不齐，其余参数（`state`、`contentPadding`、`flingBehavior` 等）与 `LazyColumn` 一致，`flingBehavior` 传 `null` 时回退框架默认 `ScrollableDefaults.flingBehavior()`，需要 Mochi 惯性时传 `MochiScrollDefaults.flingBehavior()`。
+- **分隔线与高度动画**：`mochiListSection(key, header, footer, colors, showDividers = true, animateHeight = false)` 与非懒版卡片同名参数口径一致——`showDividers` 关闭时段间分隔线不画（拖动排序期间配合 `!reorder.isDragging` 使用）；懒版默认 `animateHeight = false`，因为每段是独立列表项、整卡高度动画无意义，分段内部高度变化仍由行自身动画驱动。
+- **分组完整性**：避免在 `LazyColumn` 中每行单独套一个 `MochiListCard`（会变成一列分离的小卡片），也避免将 `MochiListSectionHeader` 单独拆成独立的列表项（会叠加上分组间距 `28dp`，导致小标题到卡片的距离变为 `38dp`，偏离规范的 `10dp`）。行 `contentType` 未给时为 `null`（不再落到共享的单例上），与 `withMochiItemAnimation` 的关系见下节。
 
 ### 懒加载条目动画
 
@@ -137,7 +140,7 @@ LazyColumn {
 
 | 名称 | 值 | 说明 |
 |---|---|---|
-| `MochiLazyItemDefaults.FadeIn` | `tween(220)` | 新插入条目的淡入规格。`mochiListSection` 内部行跳过淡入，避免半透明离屏合成裁掉跨项桥接段而短暂露缝 |
+| `MochiLazyItemDefaults.FadeIn` | `tween(220)` | 新插入条目的淡入规格。`mochiListSection` 带 `contentType` 的行跳过淡入（`contentType` 改变会触发回收放置，淡入与卡片段间桥接叠加易露缝）；未给 `contentType` 的行按普通条目淡入 |
 | `MochiLazyItemDefaults.Placement` | `spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium, visibilityThreshold = IntOffset(1, 1))` | 其余条目让位移动的临界阻尼弹簧，低滞后跟随相邻卡片自身的高度动画 |
 | `MochiLazyItemDefaults.FadeOut` | `null` | 移除条目直接消失，不做淡出驻留，避免整批替换 key 时新旧节点重叠及 Compose 1.10 的 `LayoutNode not found in RectList` 崩溃 |
 
@@ -172,7 +175,8 @@ MochiListCard {
 }
 ```
 
-- **自定义分隔线起点**：在 `MochiListCard` 或 `MochiListSection` 中放入非标准行组件时，通过 `Modifier.mochiListDivider(inset)` 指定该项下方分隔线的左端缩进（如 `16.dp`）；`MochiListRow`、`MochiListButton` 与 `MochiListSliderRow` 会自动上报各自的缩进。
+- **自定义分隔线起点**：在 `MochiListCard` 或 `MochiListSection` 中放入非标准行组件时，通过 `Modifier.mochiListDivider(inset)` 指定该项下方分隔线的左端缩进（如 `16.dp`）；`MochiListRow`、`MochiListButton` 与 `MochiListSliderRow` 会自动上报各自的缩进。`mochiListDivider` 是 `@Composable` 修饰符（内部按 `inset` 缓存行信息对象，同一行跨重组复用同一实例），只能在组合上下文调用，不要在 `remember { }` 计算块里构造 `Modifier`。
+- **分组配色继承**：`MochiListSection` / `MochiListCard` 的 `colors` 会向下传给分组内的行——`MochiListRow`、`MochiListButton`、`MochiSwitchRow`、`MochiStepperRow`、`MochiListSliderRow` 等未显式传 `colors` 时用分组这一组，行显式传参优先。行单独使用（不在任何分组里）时仍取 `MochiListDefaults.colors()` 默认值。
 - **独立分组标题与说明**：卡片外或自定义容器需要与标准列表一致的小标题与页脚时，使用 `MochiListSectionHeader(text, modifier, color)`（`17sp` 半粗 `navTitle`、次要色、左右 `16dp`、下边距 `10dp`）与 `MochiListSectionFooter(text, modifier, color)`（`13sp` `footnote`、次要色、左右 `16dp`、上边距 `8dp`）。
 - **卡片高度动画与按需裁切**：`MochiListSection` 与 `MochiListCard` 的 `animateHeight` 默认 `true`，内容增删或展开时通过 `MochiTransition.current.spatial` 平滑过渡卡片高度并推动下方分组，首次布局直接呈现；当子项 `MochiSwipeRow` 正在执行删除收起动画时，所属卡片直接逐帧跟随而不叠加第二层高度动画，仅在外部手势明确接管高度时传 `animateHeight = false`（详见[通用效果 → 卡片高度](../guide/effects.md#卡片高度)）。首末行的按下高亮直接按卡片 `26dp` 连续圆角轮廓绘制（松手后 `350ms` 淡出，取消时 `120ms` 淡出）；卡片在常规滚动期间不开启离屏路径裁切，仅当内部存在打开的滑动行或正在高亮的行时按需启用，降低 GPU 遮罩开销。
 
@@ -221,6 +225,9 @@ MochiListRow(
 行尾各插槽按 `value` → `loading` → `trailing` → `checked` → `chevron` 顺序在右侧从左往右排列，整体距卡片右边缘固定 `16dp`（`RowPadding`），与左侧正文保持至少 `16dp` 间距，相邻行尾元素之间留 `8dp`：
 
 - **基线与中心对齐**：仅 `value` 中的文字与标题共用实测首行基线（`FirstBaseline`）。单行时 `value` 位于行尾区域（最大宽度 `168dp`、字号 `body` `17sp`），存在 `subtitle` 或 `status` 时移入标题行右侧并改用 `subhead`（`15sp`）；两种布局下 `value` 均单行省略，并在数值变化时通过模糊交叉淡变替换。`chevron`、`checked` 与 `loading` 属于整行级别的指示符号，无论副标题或状态胶囊是否让行增高，其光学墨迹中心都对齐整行垂直中心；`trailing` 自定义控件同样在整行垂直居中，步进器等复合控件的数字与按钮在启用和禁用状态下共用同一几何中心。
+- **行的指示符号优先级**：行尾只画一个整行指示符号，优先级为 `indicator`（自定义插槽）> `loading` > `checked` > `chevron`，不会出现对勾和箭头同时画满。被更高优先级压住的 `checked` 只影响选中语义（无障碍仍上报选中态），箭头不再画；`loading` 与 `checked` 同时为真时只出现转圈。需要自绘行尾记号时传 `indicator = { … }`。
+- **`value` 放置（`valuePlacement`）**：默认 `MochiListValuePlacement.Auto`（有 `subtitle`/`status` 时进标题行、否则行尾）。传 `End` 强制行尾（大字号 `body`）、传 `Inline` 强制标题行右侧（小字号 `subhead`），与有无副标题无关。
+- **标题行数与富标题**：`titleMaxLines` 默认 `1`、`subtitleMaxLines` 默认 `2`，可放宽（如地址、长标题场景传 `2`）；需要徽标、计数富化标题时用 `titleContent` 插槽替代纯文字标题（与 `title` 字符串同处渲染，`titleMaxLines` 对插槽不生效）。
 - **导航箭头尺寸**：行尾「›」按当前正文字体大写字母「H」的实测墨迹高度（cap-height）确定尺寸（高等于 cap-height、宽为其 `0.6` 倍，默认约 `7×12dp`，圆头描边 `1.8dp`）；cap-height 仅决定箭头字形大小，不改变其整行居中的纵向位置。
 - **分隔线与控件色板覆盖**：分隔线从文字起点（纯文字行 `16dp`、默认图标块行 `59dp`、符号图标行 `56dp`）画至卡片右边缘，不随行尾控件形状改变右端终点。`LocalMochiControlPalette.current` 的 `listDivider` 与 `listChevron` 可全局覆盖默认分隔线色（回退为 `outlineVariant` 的 `60%` 透明度；iOS 主题下使用系统半透明 separator）与箭头色（回退为 `onSurface` 的 `30%` 透明度）；设为 `Color.Unspecified` 时保留默认回退，显式传入的 `MochiListColors` 参数优先级最高。
 
@@ -228,7 +235,7 @@ MochiListRow(
 
 - **滑块行（`MochiListSliderRow`）**：
   - **单行模式**（不传 `title` 与 `supportingText`）：左图标、滑块、右图标排在同一行（间距 `12dp`，图标着次要色），用于 iOS「设置」中的音量或亮度调节。分组内仅有一条滑块时，滑块用途写在分组 `header` 中。
-  - **带标题多滑块模式**（传入 `title` 或 `supportingText`）：同一个分组内排列多条滑块时，为每条指定 `title` 与格式化后的实时 `valueText`。顶部标题与右侧等宽数字（`tnum`）共用基线，中间放置滑块，底部可选放置最多三行的 `supportingText`（`footnote` 样式）。整块作为单一列表项参与卡片留白与分隔线绘制，无需手写 `Column` 拼接文字行与滑块。`origin`、`gel`、`detents`、`onValueChangeFinished` 与 `hapticProfile` 原样透传给内部 `MochiSlider`。
+  - **带标题多滑块模式**（传入 `title`、`supportingText` 或 `valueText` 任一）：同一个分组内排列多条滑块时，为每条指定 `title` 与格式化后的实时 `valueText`。顶部标题与右侧等宽数字（`tnum`）共用基线，中间放置滑块，底部可选放置最多三行的 `supportingText`（`footnote` 样式）。整块作为单一列表项参与卡片留白与分隔线绘制，无需手写 `Column` 拼接文字行与滑块。`origin`、`gel`、`detents`、`onValueChangeFinished` 与 `hapticProfile` 原样透传给内部 `MochiSlider`。只传 `valueText`（无标题）时在标题行同位置只画右侧数字，不画空标题。
 
 ```kotlin
 MochiListSection(header = "触感反馈") {
@@ -260,6 +267,8 @@ MochiListSection(header = "触感反馈") {
 - **单行互斥与松手吸附**：同一时刻仅保留一行处于展开状态，开始滑动另一行时已展开行自动收回。松手速度达到 `250dp/s` 及以上时按甩动方向直接展开或收回（不可从一侧直接甩穿到另一侧）；慢速松手则综合当前位移与速度投影判断开合。展开状态下轻点行体即收回操作且不触发行内 `onClick`；收回动画启动瞬间立即释放遮罩，后续点击正常响应行本身。
 - **胶囊生长与 `8dp` 完整行边界**：关闭态不组合隐藏的操作按钮子树，滑开时按需挂载。两侧操作按钮采用 `MochiCapsule` 圆头胶囊，按下时带跟手微形变与按压柔光。随露出宽度增加，按钮由小圆点长成正圆，再横向拉伸为胶囊；完整展开后，胶囊距行顶、行底、卡片外侧边缘以及相邻胶囊之间各留 `8dp`（高行与大字号同样对齐）。操作区高度与前景底色、按压形变约束、删除裁切共用包含卡片首末补白在内的完整可见行区域。文字随胶囊展宽同步放大淡入，不越出胶囊边界；操作文案动态变化（如「已读」与「未读」切换）时通过 `MochiBlurText` 模糊替换。未滑开时行体不绘制独立底色以免遮挡卡片圆角，仅在滑开期间绘制底色并触发卡片圆角裁切。
 - **全滑触发与连贯删除收起**：当 `fullSwipe = true` 且滑动距离超过行宽的 `fullSwipeFraction`（默认 `0.6f`）时，最外侧首个胶囊拉伸铺满整个露出区域、文字滑向手指一侧，其余胶囊收入其下方，同时触发阈值震动与脉冲微鼓反馈；此时松手即直接执行首项操作（点击普通胶囊也会先微鼓并震动，延迟 `120ms` 后收回并执行回调）。若操作的 `removesRow = true`，整行承接松手初速度继续滑出屏幕，滑出 `140ms` 后高度连贯收起至 `0`，下方行同步顶上，动画完全收拢后才调用 `onClick`，全程无停顿或残留空隙跳变。
+- **标准操作工厂（`MochiSwipeActionDefaults`）**：`delete(onClick, label = "删除", removesRow = true, icon)` 用主题 `error`/`onError`，`archive(onClick, label, removesRow = false, icon)` 用 `tertiary`/`onTertiary`，都已 `remember` 按主题色与参数稳定实例。工厂是 `@Composable`，主题切换时实例随之重建——动作列表长期不变的场景建议在外层 `remember` 一份。非标配色仍直接构造 `MochiSwipeAction(label, color, onClick, …)`。
+- **分组单开作用域**：默认进程级单例、全局一次只开一行。某组滑动行需要独立单开范围（例如同页两组互不干扰）时，用 `rememberMochiSwipeRowGroupState()` 创建一个 `MochiSwipeRowGroupState`，再通过 `CompositionLocalProvider(LocalMochiSwipeRowGroup provides group)` 提供给这一组（卡片圆角裁切只看本组打开状态）。状态成员不对外开放，实例只作透传。`MochiSwipeRow` 是三层测量的 `Layout` 而非纯 `Modifier` 节点，故未提供 `Modifier.mochiSwipeActions` 形态；后续若补，需要用 Layout 级包装而非另起一套手势。
 
 ## 展开行、编辑多选、拖动排序与字母索引
 
@@ -280,9 +289,11 @@ MochiListSection {
 }
 ```
 
+不需要把展开状态提到外面时，用便捷重载 `MochiListDisclosure(title, modifier, initiallyExpanded = false, subtitle, value, leading, enabled, colors, content)`：展开状态内部用 `rememberSaveable` 保管（配置变化、进程重建后仍在），`initiallyExpanded` 只决定首次组合的初始值、之后修改该参数不再改变展开状态。受控重载与便捷重载的 `enabled = false` 都只是让标题行不可点（不能展开/收起），已展开的子行仍照常渲染。
+
 ### 编辑多选
 
-`rememberMochiListEditState(editing = false)` 创建 `MochiListEditState`（提供 `editing`、`selected`、`isSelected(key)`、`toggle(key)`、`selectAll(all)` 与 `clear()`）。当 `editState.editing = true` 时，`MochiSelectableRow` 行首从左侧滑出 `40dp` 宽的圆形勾选槽位，整行内容与分隔线起点同步右移；勾选圈属于行内部前缀，按下高亮与点击热区覆盖包含勾选圈在内的完整行宽。编辑态下点击行即一笔绘出对勾并触发轻震，非编辑态下点击执行 `onClick`。批量操作按钮建议放入[底部工具栏](toolbar.md)（`MochiSelectionToolbar`）。
+`rememberMochiListEditState(editing = false)` 创建 `MochiListEditState`（提供 `editing`、`selected`、`isSelected(key)`、`toggle(key)`、`selectAll(all)`、`clear()` 与 `retain(availableKeys)`）。`rememberMochiListEditState` 内部用保存型状态保管（`editing` 与已选 `key` 都可恢复），也可以用 `MochiListEditState.Saver` 自行保存/恢复；数据增删后调用 `retain(当前全部 key)` 把已删元素的选中态清掉，避免幽灵选中。`key` 须为 Bundle 可保存类型（`String`、数值、枚举等），否则恢复时按空选中处理。当 `editState.editing = true` 时，`MochiSelectableRow` 行首从左侧滑出 `40dp` 宽的圆形勾选槽位，整行内容与分隔线起点同步右移；勾选圈属于行内部前缀，按下高亮与点击热区覆盖包含勾选圈在内的完整行宽。编辑态下点击行即一笔绘出对勾并触发轻震，非编辑态下点击执行 `onClick`。批量操作按钮建议放入[底部工具栏](toolbar.md)（`MochiSelectionToolbar`）。
 
 ```kotlin
 val editState = rememberMochiListEditState()
@@ -327,6 +338,8 @@ MochiListCard(showDividers = !reorder.isDragging) {
 
 长按某一行时触发触感反馈，整行轻微放大（`1.03x`）并带柔和阴影与 `12dp` 圆角底色浮起跟手移动；越过相邻行中线时，目标行平滑让位并每次轻震。松手时回调 `onMove(from, to)`，浮起行从松手位置平滑落入新槽位。将卡片设为 `showDividers = !reorder.isDragging` 可在拖动期间淡出分隔线；行尾序号等动态文本变更时自动模糊替换。
 
+`mochiReorderable` 的 `index` 可省略（默认 `-1`）：状态按本次放置顺序自动推导未占用的下标，适合静态顺序、只需传 `key` 的场景。自动推导在插入靠前的新行、频繁增删行时可能与真实数据顺序不一致，这类场景继续显式传 `index`（或重建状态）。
+
 ### 字母索引条与菜单选择行
 
 - **字母索引条（`MochiIndexBar`）**：通讯录右侧的竖向索引条（如 A–Z），接收 `labels: ImmutableList<String>` 与 `onSelect: (Int) -> Unit`。按住或上下滑动时，每切换到新字母即轻震并回调 `onSelect`，由调用方驱动列表滚动；条左侧 `12dp` 处弹出 `56dp` 圆形放大预览气泡纵向跟随手指，字母切换时模糊替换。索引条本身仅占 `MochiIndexBarDefaults.Width`（`20dp`）宽度，气泡绘制在布局边界之外且不占空间：将其以 `Alignment.CenterEnd` 直接贴齐屏幕右边缘放置（无需额外加右边距，字母中心距屏幕边 `10dp`），并为旁侧列表内容右侧预留 `MochiIndexBarDefaults.Width`。
@@ -365,19 +378,24 @@ MochiListPickerRow(
 | `header` | `String?` | `null` | 卡片上方的分组小标题（仅 `MochiListSection`） |
 | `footer` | `String?` | `null` | 卡片下方的分组说明（仅 `MochiListSection`） |
 | `colors` | `MochiListColors` | `MochiListDefaults.colors()` | 卡片、文字、分隔线与按下高亮配色 |
-| `showDividers` | `Boolean` | `true` | 是否绘制行间分隔线（仅 `MochiListCard`，拖动排序时可传 `!reorder.isDragging`） |
-| `animateHeight` | `Boolean` | `true` | 内容高度变化时是否平滑过渡 |
+| `showDividers` | `Boolean` | `true` | 是否绘制行间分隔线（`MochiListCard` 与懒版 `mochiListSection`；拖动排序时可传 `!reorder.isDragging`） |
+| `animateHeight` | `Boolean` | `true`（懒版 `mochiListSection` 默认 `false`） | 内容高度变化时是否平滑过渡 |
 | `content` | `@Composable () -> Unit` | 必填 | 分组内的行或自定义内容 |
 
 ### MochiListRow
 
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `title` | `String` | 必填 | 主标题，单行超出省略 |
+| `title` | `String` | 必填 | 主标题；`titleMaxLines` 默认为 `1`，超出省略 |
 | `modifier` | `Modifier` | `Modifier` | 修饰符 |
 | `onClick` | `(() -> Unit)?` | `null` | 点击回调；为 `null` 时不响应点击且无按下高亮 |
-| `subtitle` | `String?` | `null` | 副标题，最多显示两行 |
+| `subtitle` | `String?` | `null` | 副标题；`subtitleMaxLines` 默认 `2` |
 | `value` | `String?` | `null` | 行尾次要文字值，始终与标题共用基线 |
+| `valuePlacement` | `MochiListValuePlacement` | `MochiListValuePlacement.Auto` | `value` 放置：`Auto` 按有无副标题决定，`End` 强制行尾，`Inline` 强制标题行内 |
+| `titleMaxLines` | `Int` | `1` | 标题最多行数（`titleContent` 插槽不适用） |
+| `subtitleMaxLines` | `Int` | `2` | 副标题最多行数 |
+| `indicator` | `(@Composable () -> Unit)?` | `null` | 行尾指示位插槽；非空时渲染且忽略 `loading`/`checked`/`chevron` |
+| `titleContent` | `(@Composable () -> Unit)?` | `null` | 标题插槽；非空时渲染且忽略 `title` 字符串 |
 | `leading` | `(@Composable () -> Unit)?` | `null` | 行首图标内容 |
 | `trailing` | `(@Composable () -> Unit)?` | `null` | 行尾自定义控件（如 `MochiSwitch`、`MochiStepper`） |
 | `chevron` | `Boolean` | `false` | 是否显示行尾导航箭头「›」 |
@@ -390,6 +408,38 @@ MochiListPickerRow(
 | `status` | `(@Composable () -> Unit)?` | `null` | 右下角具名状态插槽（放置 `MochiListStatusChip`） |
 | `leadingStyle` | `MochiListLeadingStyle` | `MochiListLeadingStyle.Tile` | 行首图标样式：`Tile`（彩色图标块）或 `Symbol`（无底块符号） |
 | `leadingSize` | `Dp` | `MochiListDefaults.LeadingSize` | `Tile` 模式下图标块的边长（默认 `28.dp`） |
+
+### MochiSwitchRow 与 MochiStepperRow
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `title` | `String` | 必填 | 行标题 |
+| `checked` | `Boolean` | 必填（`MochiSwitchRow`） | 开关状态 |
+| `onCheckedChange` | `((Boolean) -> Unit)?` | 必填（`MochiSwitchRow`） | 开关回调；为 `null` 时只显示、不响应 |
+| `value` | `Int` | 必填（`MochiStepperRow`） | 步进器值，显示在步进器内 |
+| `onValueChange` | `(Int) -> Unit` | 必填（`MochiStepperRow`） | 步进回调；值钳进 `range` |
+| `modifier` | `Modifier` | `Modifier` | 修饰符 |
+| `subtitle` | `String?` | `null` | 副标题 |
+| `range` | `IntRange` | `0..Int.MAX_VALUE`（`MochiStepperRow`） | 步进范围；空区间时两端按钮都禁用 |
+| `leading` | `(@Composable () -> Unit)?` | `null` | 行首图标插槽 |
+| `leadingStyle` | `MochiListLeadingStyle` | `MochiListLeadingStyle.Tile` | 行首图标样式 |
+| `enabled` | `Boolean` | `true` | 行与控件共用；为 `false` 时一同变淡并拦截交互 |
+| `colors` | `MochiListColors` | 所在分组配色，未在分组内时为 `MochiListDefaults.colors()` | 行配色 |
+| `switchColors` | `MochiSwitchColors` | `MochiSwitchDefaults.colors()`（`MochiSwitchRow`） | 开关配色 |
+
+### MochiLazyColumn
+
+| 参数 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| `modifier` | `Modifier` | `Modifier` | 列表修饰符 |
+| `state` | `LazyListState` | `rememberLazyListState()` | 滚动状态 |
+| `contentPadding` | `PaddingValues` | `PaddingValues(0.dp)` | 内容内边距 |
+| `reverseLayout` | `Boolean` | `false` | 是否反向布局 |
+| `horizontalAlignment` | `Alignment.Horizontal` | `Alignment.Start` | 内容横向对齐 |
+| `flingBehavior` | `FlingBehavior?` | `null` | 惯性行为；为 `null` 时回退 `ScrollableDefaults.flingBehavior()` |
+| `userScrollEnabled` | `Boolean` | `true` | 是否允许用户滚动 |
+| `spacing` | `Dp` | `MochiListDefaults.SectionSpacing` | 项间距，同时作为 `LocalMochiListItemSpacing` 提供给 `mochiListSection` |
+| `content` | `LazyListScope.() -> Unit` | 必填 | 列表内容 |
 
 ### MochiSwipeRow 与 MochiSwipeAction
 

@@ -1,6 +1,8 @@
 // Copyright 2026, mochi-compose contributors
 // SPDX-License-Identifier: Apache-2.0
 
+@file:Suppress("ktlint:compose:compositionlocal-allowlist") // LocalMochiSwipeRowGroup：页面给滑动行分组的单开范围，公开 API
+
 package ui.feice.mochi.list
 
 import androidx.compose.animation.core.Animatable
@@ -18,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -27,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,6 +104,122 @@ public class MochiSwipeAction(
 )
 
 /**
+ * [MochiSwipeAction] 的常用工厂：颜色从主题的 `error` / `tertiary` 取，收走逐枚传色的样板。
+ * 工厂是 `@Composable` 的，返回的实例随主题色变化重建——列表仍建议直接用 `remember` 包一层改变不频繁的动作列表。
+ */
+public object MochiSwipeActionDefaults {
+
+    /**
+     * 删除动作：使用主题的 `error`，默认 `removesRow = true`。
+     * @param label 按钮文字
+     * @param onClick 删除后的回调（行收起后才调用）
+     * @param removesRow 是否让行整行滑出并收起（默认 true；纯假删除场景可传 false）
+     * @param icon 按钮图标（走 [MochiSwipeAction.icon] 的原样回调，由调用方按当前色调自绘）
+     */
+    @Composable
+    public fun delete(
+        onClick: () -> Unit,
+        label: String = "删除",
+        removesRow: Boolean = true,
+        icon: (@Composable (tint: Color) -> Unit)? = null,
+    ): MochiSwipeAction {
+        val colors = MochiTheme.colorScheme
+        return remember(colors.error, label, removesRow, onClick, icon) {
+            MochiSwipeAction(
+                label = label,
+                color = colors.error,
+                onClick = onClick,
+                contentColor = colors.onError,
+                removesRow = removesRow,
+                icon = icon,
+            )
+        }
+    }
+
+    /**
+     * 次要动作（标记、归档、已读之类）：使用主题的 `tertiary`，默认不删行。
+     * @param label 按钮文字
+     * @param onClick 点击后的回调
+     * @param removesRow 是否让行整行滑出并收起（默认 false）
+     * @param icon 按钮图标（走 [MochiSwipeAction.icon] 的原样回调，由调用方按当前色调自绘）
+     */
+    @Composable
+    public fun archive(
+        onClick: () -> Unit,
+        label: String,
+        removesRow: Boolean = false,
+        icon: (@Composable (tint: Color) -> Unit)? = null,
+    ): MochiSwipeAction {
+        val colors = MochiTheme.colorScheme
+        return remember(colors.tertiary, label, removesRow, onClick, icon) {
+            MochiSwipeAction(
+                label = label,
+                color = colors.tertiary,
+                onClick = onClick,
+                contentColor = colors.onTertiary,
+                removesRow = removesRow,
+                icon = icon,
+            )
+        }
+    }
+}
+
+/**
+ * 一个滑动行「单开」作用域的状态：同一作用域内一次只打开一行。
+ * 默认没有作用域时所有滑动行共用进程级的全局单例，行为与此前一致；
+ * 页面给一组滑动行独立的单开范围时，用 [rememberMochiSwipeRowGroupState] 创建实例，
+ * 再通过 [LocalMochiSwipeRowGroup] 提供给这一组（卡片圆角裁切只看本组打开状态）。
+ * 内部成员不对外开放：调用方只拿实例做透传，不要读写打开计数或注册收回回调。
+ */
+@Stable
+public open class MochiSwipeRowGroupState internal constructor() {
+    private var openClose: (() -> Unit)? = null
+
+    /** 现在有几行是打开的（分组卡片据此决定要不要按圆角裁切，见 ListCardClip） */
+    internal open var openCount by mutableIntStateOf(0)
+
+    internal open fun opened(close: () -> Unit) {
+        val prev = openClose
+        openClose = close
+        if (prev != null && prev !== close) prev()
+    }
+
+    internal open fun closed(close: () -> Unit) {
+        if (openClose === close) openClose = null
+    }
+}
+
+/** 创建一个独立的滑动行单开作用域状态，配合 [LocalMochiSwipeRowGroup] 提供给一组滑动行。 */
+@Composable
+public fun rememberMochiSwipeRowGroupState(): MochiSwipeRowGroupState = remember { MochiSwipeRowGroupState() }
+
+/**
+ * 滑动行单开作用域。未提供时回退到进程级默认单例，全局一次只开一行、行为与此前一致。
+ * 需要独立范围时：`val group = rememberMochiSwipeRowGroupState()`，
+ * `CompositionLocalProvider(LocalMochiSwipeRowGroup provides group) { … }`。
+ */
+public val LocalMochiSwipeRowGroup: ProvidableCompositionLocal<MochiSwipeRowGroupState?> =
+    staticCompositionLocalOf<MochiSwipeRowGroupState?> { null }
+
+/**
+ * 无作用域时的默认回退：委托给此前进程级单例 [SwipeRowGroup]（定义在 MochiList.kt，
+ * 故默认路径继续读写它的 openCount，ListCardClip.needed() 的卡片裁切判断无需改动、行为与此前一致）。
+ * 集成阶段把提供 Local 的入口（MochiListSection/MochiListCard 内部 provide）接上后，
+ * 默认实例与该单例可收敛为同一份状态。
+ */
+private object SwipeRowGroupDefault : MochiSwipeRowGroupState() {
+    override var openCount: Int
+        get() = SwipeRowGroup.openCount
+        set(value) {
+            SwipeRowGroup.openCount = value
+        }
+
+    override fun opened(close: () -> Unit) = SwipeRowGroup.opened(close)
+
+    override fun closed(close: () -> Unit) = SwipeRowGroup.closed(close)
+}
+
+/**
  * 能左右滑出操作按钮的一行（iOS 列表的 swipe actions，iOS 26 的样子：一颗颗分开的胶囊按钮）：
  * - 左滑跟手，露出右侧的操作 [actions]；右滑露出左侧的操作 [leadingActions]（「标为已读」「置顶」那种）
  * - 按钮随露出的宽度从小圆点长成整圆、再横向拉成胶囊，文字跟着淡入；高度上下留白，不贴着行的边
@@ -129,6 +249,9 @@ public fun MochiSwipeRow(
 ) {
     val density = LocalDensity.current
     val cardClip = LocalListCardClip.current
+    // 单开作用域：Local 优先，缺省回退进程级单例（与此前全局单开行为一致）
+    val swipeGroupLocal = LocalMochiSwipeRowGroup.current
+    val swipeGroup: MochiSwipeRowGroupState = swipeGroupLocal ?: SwipeRowGroupDefault
     // 内容往左（负）/ 往右（正）挪了多少 px
     val offset = remember { Animatable(0f) }
     // armT / collapse / pulse 按需懒初始化：未发生全滑、删除或点击按钮前零额外 Animatable 分配
@@ -165,10 +288,10 @@ public fun MochiSwipeRow(
             scope.launch { anims.obtainArmT().animateTo(0f, settle) }
         }
         armed = false
-        SwipeRowGroup.closed(closeSelf)
+        swipeGroup.closed(closeSelf)
     }
     closeRef[0] = { v -> close(v) }
-    DisposableEffect(Unit) { onDispose { SwipeRowGroup.closed(closeSelf) } }
+    DisposableEffect(Unit) { onDispose { swipeGroup.closed(closeSelf) } }
 
     fun pop(key: Int) {
         pulsed = key
@@ -205,7 +328,7 @@ public fun MochiSwipeRow(
         }
         removing = true
         opened = false
-        SwipeRowGroup.closed(closeSelf)
+        swipeGroup.closed(closeSelf)
         val armT = anims.obtainArmT()
         val collapse = anims.obtainCollapse()
         scope.launch {
@@ -229,7 +352,9 @@ public fun MochiSwipeRow(
 
     val performRef = remember { arrayOfNulls<(MochiSwipeAction, Int) -> Unit>(1) }
     performRef[0] = { action, side -> perform(action, side) }
-    val a11yActions = remember(leadingActions, actions) {
+    // 只按动作的 label 重建无障碍动作：列表实例变化但 label 未变时不重建语义动作列表，
+    // 动作本身仍通过 performRef 走最新回调，actions 列表仍由 rememberUpdatedState 保持最新引用
+    val a11yActions = remember(leadingActions.map { it.label }, actions.map { it.label }) {
         buildList(leadingActions.size + actions.size) {
             leadingActions.forEach { a ->
                 add(
@@ -305,8 +430,8 @@ public fun MochiSwipeRow(
             // 滑开时才画，这时分组卡片按圆角裁切（openCount 和这里是同一次重组里变的），底色也跟着是圆角
             if (open) {
                 DisposableEffect(Unit) {
-                    SwipeRowGroup.openCount++
-                    onDispose { SwipeRowGroup.openCount-- }
+                    swipeGroup.openCount++
+                    onDispose { swipeGroup.openCount-- }
                 }
             }
             Box(
@@ -376,7 +501,7 @@ public fun MochiSwipeRow(
                             } else {
                                 1
                             }
-                            SwipeRowGroup.opened(closeSelf)
+                            swipeGroup.opened(closeSelf)
                             opened = true
                             // 单协程串行消费最新拖动目标，避免每帧 launch snapTo 与松手 animateTo 竞争 MutatorMutex 导致卡半开
                             var lastClamped = start

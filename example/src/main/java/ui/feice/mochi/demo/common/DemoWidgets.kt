@@ -409,7 +409,8 @@ private fun <T> SettingsToggles(label: String, options: List<Pair<String, T>>, v
         with(density) { body.lineHeight.takeIf { it.isSp }?.toDp() ?: MochiListDefaults.SymbolWidth } +
             MochiListDefaults.RowVerticalPadding * 2,
     )
-    val rowModifier = remember { Modifier.fillMaxWidth().mochiListDivider(MochiListDefaults.TextRowPadding) }
+    // mochiListDivider 现在是 @Composable（内部按 inset 缓存行信息），在组合上下文直接构造、不再套 remember
+    val rowModifier = Modifier.fillMaxWidth().mochiListDivider(MochiListDefaults.TextRowPadding)
     Layout(
         modifier = rowModifier,
         content = {

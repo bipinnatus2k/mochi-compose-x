@@ -19,6 +19,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
@@ -55,6 +57,7 @@ import ui.feice.mochi.utils.rememberMochiHaptics
  * 可展开的分组行（iOS 的 DisclosureGroup / 设置里的展开行）：放在 [MochiListCard] / [MochiListSection] 里，
  * 点标题行时行尾的 › 转到朝下，[content] 里的行接在它下面展开（卡片高度平滑变化，分隔线照常画）；再点收起。
  *
+ * @param enabled 为 false 时标题行不可点（不能展开/收起），但已展开的子行仍照常渲染
  * @param content 展开后的行，直接写 [MochiListRow]，它们和标题行是同一张卡片里的兄弟行
  */
 @Composable
@@ -66,6 +69,7 @@ public fun MochiListDisclosure(
     subtitle: String? = null,
     value: String? = null,
     leading: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
     colors: MochiListColors = MochiListDefaults.colors(),
     content: @Composable () -> Unit,
 ) {
@@ -77,6 +81,7 @@ public fun MochiListDisclosure(
         subtitle = subtitle,
         value = value,
         leading = leading,
+        enabled = enabled,
         trailing = { MochiGlyphs.Chevron(colors.chevron, size = 14.dp, rotation = { angleState.value }) },
         colors = colors,
     )
@@ -92,6 +97,42 @@ public fun MochiListDisclosure(
         val read: () -> Float = remember(fade) { { fade.value } }
         CompositionLocalProvider(LocalListDisclosureFade provides read) { content() }
     }
+}
+
+/**
+ * 可展开的分组行（便捷重载）：展开状态自己保管（`rememberSaveable`，配置变化 / 进程重建后仍在），
+ * 不需要把状态提到外面。需要多处联动控制展开时用受控重载
+ * `MochiListDisclosure(title, expanded, onExpandedChange, …)`。
+ *
+ * @param initiallyExpanded 首次组合时的初始展开状态；之后改这个参数不会再改展开状态
+ * @param enabled 为 false 时标题行不可点（不能展开/收起），但已展开的子行仍照常渲染
+ * @param content 展开后的行，直接写 [MochiListRow]，它们和标题行是同一张卡片里的兄弟行
+ */
+@Composable
+public fun MochiListDisclosure(
+    title: String,
+    modifier: Modifier = Modifier,
+    initiallyExpanded: Boolean = false,
+    subtitle: String? = null,
+    value: String? = null,
+    leading: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    colors: MochiListColors = MochiListDefaults.colors(),
+    content: @Composable () -> Unit,
+) {
+    var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
+    MochiListDisclosure(
+        title = title,
+        expanded = expanded,
+        onExpandedChange = { expanded = it },
+        modifier = modifier,
+        subtitle = subtitle,
+        value = value,
+        leading = leading,
+        enabled = enabled,
+        colors = colors,
+        content = content,
+    )
 }
 
 /** 展开行子行的透明度（绘制阶段读）；null = 不在展开行里 */
@@ -136,10 +177,41 @@ public class MochiListEditState internal constructor(editing: Boolean, selected:
         keys.clear()
         keySet.clear()
     }
+
+    /**
+     * 只保留 [availableKeys] 里还存在的选中项，移掉过期 key（两侧：选中列表与查表都清，后续 [isSelected]、
+     * [selected] 看不到它们）。列表内容变了（删行、筛选）时在重组里调用，key 没有对应行了就不会残留在选中里。
+     */
+    public fun retain(availableKeys: Collection<Any>) {
+        val available = availableKeys.toHashSet()
+        val stale = keys.filterTo(mutableListOf()) { it !in available }
+        for (key in stale) {
+            keys.remove(key)
+            keySet.remove(key)
+        }
+        // keySet 只可能比 keys 多（不该发生也兜住）：不在保留集里的键一并清掉
+        for (key in keySet.keys.filterTo(mutableListOf()) { it !in available }) {
+            keySet.remove(key)
+        }
+    }
+
+    public companion object {
+        /**
+         * 存 [editing] 和选中 key 列表（按勾选顺序）。key 必须是可保存的类型（String、Int 等，见
+         * Compose 的 `rememberSaveable` 对保存值的限制）；不可保存的 key 会在保存时抛错，恢复后选中为空。
+         */
+        public val Saver: Saver<MochiListEditState, Any> = listSaver(
+            save = { listOf(it.editing, it.selected) },
+            restore = { saved ->
+                MochiListEditState(saved[0] as Boolean, saved.getOrNull(1) as? List<Any> ?: emptyList())
+            },
+        )
+    }
 }
 
 @Composable
-public fun rememberMochiListEditState(editing: Boolean = false): MochiListEditState = remember { MochiListEditState(editing, emptyList()) }
+public fun rememberMochiListEditState(editing: Boolean = false): MochiListEditState =
+    rememberSaveable(saver = MochiListEditState.Saver) { MochiListEditState(editing, emptyList()) }
 
 /**
  * 可多选的行（iOS 列表的编辑模式）：[state] 进入编辑时，行首从左边滑出圆形勾选圈、整行内容跟着往右让开；

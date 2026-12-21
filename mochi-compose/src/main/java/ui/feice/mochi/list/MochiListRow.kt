@@ -81,6 +81,14 @@ import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.rememberCapBand
 
 /**
+ * [MochiListRow] 的值（灰色那段文字，如「WEP」「关闭」）摆在哪：
+ * - [Auto]：随行形——没有副标题 / 状态时放行尾（正文字号，与标题共基线），有副标题时缩小放进标题行（现行行为）
+ * - [End]：恒放行尾，正文字号，与标题共基线
+ * - [Inline]：恒缩小放进标题行，哪怕这一行没有副标题
+ */
+public enum class MochiListValuePlacement { Auto, End, Inline }
+
+/**
  * 一行（iOS 26 的列表单元格）：
  * - 行首图标（可选，[leadingStyle] 选「设置」式图标块还是无底块的符号图标）、标题 + 副标题；保留主题字号，长标题单行省略，副标题最多两行
  * - 行尾：灰色的值、转圈加载、自定义控件（开关等）、蓝色对勾、「›」
@@ -100,6 +108,13 @@ import ui.feice.mochi.theme.rememberCapBand
  * @param status 右下角的具名状态 chip，与副标题底部对齐；无副标题时独占标题下方一行
  * @param leadingStyle [leading] 是图标块还是符号图标，决定它占的位置和到文字的距离
  * @param leadingSize 图标块（[MochiListLeadingStyle.Tile]）的边长，默认 28；应用列表这类需要认图标的行可以放大
+ * @param valuePlacement [value] 摆在行尾还是标题行内，见 [MochiListValuePlacement]
+ * @param titleMaxLines 标题最多几行（默认单行省略，需要多行标题的行传 2 等）
+ * @param subtitleMaxLines 副标题最多几行（默认 2）
+ * @param indicator 行尾指示位槽位：在 [trailing] 之后、指示符号之前，给了它就渲染它，并忽略 [loading] / [checked] / [chevron]
+ *   三个布尔的渲染（点击语义不变）。指示位布尔同为 true 时内部只画优先级最高的一个，其余忽略，优先级为
+ *   `indicator > loading > checked > chevron`；该优先级只影响渲染，[checked] 的「选中」语义仍按 [checked] 参数上报
+ * @param titleContent 标题槽位：给了它就渲染槽位而忽略 [title] 字符串，位置与标题文字同处
  */
 @Composable
 public fun MochiListRow(
@@ -115,15 +130,22 @@ public fun MochiListRow(
     loading: Boolean = false,
     enabled: Boolean = true,
     destructive: Boolean = false,
-    colors: MochiListColors = MochiListDefaults.colors(),
+    // 未显式传 colors 时继承所在分组（MochiListSection / MochiListCard）的配色；显式传参优先
+    colors: MochiListColors = LocalMochiListSectionColors.current ?: MochiListDefaults.colors(),
     titleTrailing: (@Composable () -> Unit)? = null,
     status: (@Composable () -> Unit)? = null,
     leadingStyle: MochiListLeadingStyle = MochiListLeadingStyle.Tile,
     leadingSize: Dp = MochiListDefaults.LeadingSize,
+    valuePlacement: MochiListValuePlacement = MochiListValuePlacement.Auto,
+    titleMaxLines: Int = 1,
+    subtitleMaxLines: Int = 2,
+    indicator: (@Composable () -> Unit)? = null,
+    titleContent: (@Composable () -> Unit)? = null,
 ) {
     ListRowImpl(
         title, modifier, onClick, subtitle, value, leading, trailing, chevron, checked, loading, enabled, destructive, colors,
-        titleTrailing, status, leadingStyle, leadingSize = leadingSize,
+        titleTrailing, status, leadingStyle, leadingSize = leadingSize, valuePlacement = valuePlacement,
+        titleMaxLines = titleMaxLines, subtitleMaxLines = subtitleMaxLines, indicator = indicator, titleContent = titleContent,
     )
 }
 
@@ -145,11 +167,17 @@ internal fun ListRowImpl(
     loading: Boolean = false,
     enabled: Boolean = true,
     destructive: Boolean = false,
-    colors: MochiListColors = MochiListDefaults.colors(),
+    // 未显式传 colors 时继承所在分组的配色；显式传参优先（与公开入口同一默认，内部调用方未传时同样生效）
+    colors: MochiListColors = LocalMochiListSectionColors.current ?: MochiListDefaults.colors(),
     titleTrailing: (@Composable () -> Unit)? = null,
     status: (@Composable () -> Unit)? = null,
     leadingStyle: MochiListLeadingStyle = MochiListLeadingStyle.Tile,
     leadingSize: Dp = MochiListDefaults.LeadingSize,
+    valuePlacement: MochiListValuePlacement = MochiListValuePlacement.Auto,
+    titleMaxLines: Int = 1,
+    subtitleMaxLines: Int = 2,
+    indicator: (@Composable () -> Unit)? = null,
+    titleContent: (@Composable () -> Unit)? = null,
     prefixWidth: Dp = 0.dp,
     prefix: (@Composable () -> Unit)? = null,
 ) {
@@ -177,14 +205,38 @@ internal fun ListRowImpl(
     val titleStyle = if (hasSupporting) remember(body) { body.listSupportingStyle() } else body
     val subhead = MochiTheme.textStyles.subhead
     val supportingStyle = if (hasSupporting) remember(subhead) { subhead.listSupportingStyle() } else subhead
-    val inlineValue = value != null && hasSupporting
-    val hasGlyph = loading || checked || chevron
+    val inlineValue = value != null && when (valuePlacement) {
+        MochiListValuePlacement.Auto -> hasSupporting
+        MochiListValuePlacement.End -> false
+        MochiListValuePlacement.Inline -> true
+    }
+    // 槽位与布尔指示符号互斥，只画优先级最高的一个（indicator > loading > checked > chevron）；布尔读数本身不变（checked 语义仍上报）
+    val showLoading = indicator == null && loading
+    val showChecked = indicator == null && !loading && checked
+    val showChevron = indicator == null && !loading && !checked && chevron
+    val hasGlyph = indicator != null || showLoading || showChecked || showChevron
     val glyphModifier = if (hasGlyph) Modifier.mochiConcentricPoint() else Modifier
     // 最小高度 = 正文行高 + 上下留白（字号变大时一起变高）
     val minHeight = maxOf(MochiListDefaults.RowMinHeight, symbolHeight + MochiListDefaults.RowVerticalPadding * 2)
     // 展开行里的子行：跟着展开 / 收起淡入淡出（见 MochiListDisclosure）
     val disclosureFade = LocalListDisclosureFade.current
     val titleColor = (if (destructive) colors.destructive else colors.content).copy(alpha = alpha)
+
+    // 标题文字 / 槽位：显式槽位给了就用槽位（同处渲染），否则按 titleMaxLines 画标题文字
+    @Composable
+    fun TitleText(modifier: Modifier = Modifier) {
+        if (titleContent != null) {
+            titleContent()
+        } else {
+            ListText(
+                title,
+                style = titleStyle,
+                color = titleColor,
+                maxLines = titleMaxLines,
+                modifier = modifier,
+            )
+        }
+    }
     Layout(
         modifier = modifier
             .layoutId(info)
@@ -228,38 +280,21 @@ internal fun ListRowImpl(
                         Spacer(Modifier.width(MochiListDefaults.LeadingGap))
                     }
                 }
-                if (!hasSupporting && titleTrailing == null) {
+                if (!hasSupporting && titleTrailing == null && !inlineValue && titleContent == null && titleMaxLines == 1) {
                     // 单行纯标题快路径：省去 Column + 双层 Row 3 个布局节点，测量约束与基线完全等价
-                    ListText(
-                        title,
-                        style = titleStyle,
-                        color = titleColor,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
+                    TitleText(Modifier.weight(1f, fill = false))
                 } else {
                     // 右侧文字和标题共用基线；有副标题或状态时，值缩小并放进标题行
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LocalMochiListSupportingTextGap.current)) {
-                        if (titleTrailing == null && !inlineValue) {
-                            ListText(
-                                title,
-                                style = titleStyle,
-                                color = titleColor,
-                                maxLines = 1,
-                            )
+                        if (titleTrailing == null && !inlineValue && titleContent == null && titleMaxLines == 1) {
+                            TitleText()
                         } else {
                             Row {
                                 Row(
                                     Modifier.weight(1f).alignByBaseline(),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    ListText(
-                                        title,
-                                        style = titleStyle,
-                                        color = titleColor,
-                                        maxLines = 1,
-                                        modifier = Modifier.weight(1f, fill = false),
-                                    )
+                                    TitleText(Modifier.weight(1f, fill = false))
                                     if (titleTrailing != null) {
                                         Spacer(Modifier.width(8.dp))
                                         Box(Modifier.disabledAlpha(alpha)) {
@@ -292,7 +327,7 @@ internal fun ListRowImpl(
                                         modifier = Modifier.weight(1f),
                                         style = supportingStyle,
                                         color = colors.secondary.copy(alpha = alpha),
-                                        maxLines = 2,
+                                        maxLines = subtitleMaxLines,
                                     )
                                 } else {
                                     Spacer(Modifier.weight(1f))
@@ -319,7 +354,7 @@ internal fun ListRowImpl(
                     modifier = Modifier.layoutId(ListRowSlot.Value).widthIn(max = 168.dp),
                 )
             }
-            if (loading) {
+            if (showLoading) {
                 MochiActivityIndicator(glyphModifier.layoutId(ListRowSlot.Indicator), color = colors.secondary)
             }
             if (trailing != null) {
@@ -331,10 +366,17 @@ internal fun ListRowImpl(
                     }
                 }
             }
-            if (checked) {
+            if (indicator != null) {
+                Box(Modifier.layoutId(ListRowSlot.Check).disabledAlpha(alpha)) {
+                    if (LocalContentColor.current == colors.content) {
+                        indicator()
+                    } else {
+                        CompositionLocalProvider(LocalContentColor provides colors.content) { indicator() }
+                    }
+                }
+            } else if (showChecked) {
                 MochiGlyphs.Check(colors.accent.copy(alpha = alpha), glyphModifier.layoutId(ListRowSlot.Check))
-            }
-            if (chevron) {
+            } else if (showChevron) {
                 ChevronGlyph(
                     colors.chevron.copy(alpha = colors.chevron.alpha * alpha),
                     capHeight,
@@ -438,7 +480,8 @@ public fun MochiListButton(
     modifier: Modifier = Modifier,
     destructive: Boolean = false,
     centered: Boolean = false,
-    colors: MochiListColors = MochiListDefaults.colors(),
+    // 未显式传 colors 时继承所在分组（MochiListSection / MochiListCard）的配色；显式传参优先
+    colors: MochiListColors = LocalMochiListSectionColors.current ?: MochiListDefaults.colors(),
 ) {
     val density = LocalDensity.current
     val body = MochiTheme.textStyles.body

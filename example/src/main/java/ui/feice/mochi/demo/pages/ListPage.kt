@@ -60,6 +60,7 @@ import ui.feice.mochi.list.MochiListSectionHeader
 import ui.feice.mochi.list.MochiListStatusChip
 import ui.feice.mochi.list.MochiSwipeAction
 import ui.feice.mochi.list.MochiSwipeRow
+import ui.feice.mochi.list.MochiSwitchRow
 import ui.feice.mochi.list.mochiListDivider
 import ui.feice.mochi.list.mochiListSection
 import ui.feice.mochi.list.mochiReorderable
@@ -134,9 +135,10 @@ fun ListPage(entry: CatalogEntry, modifier: Modifier = Modifier) {
                         )
                     },
                 )
-                MochiListRow(
+                MochiSwitchRow(
                     "蓝牙",
-                    trailing = { MochiSwitch(bluetooth, { bluetooth = it }) },
+                    checked = bluetooth,
+                    onCheckedChange = { bluetooth = it },
                     leading = {
                         AppIcon(
                             DemoIcons.BLUETOOTH,
