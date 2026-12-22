@@ -194,7 +194,7 @@ MochiTabBar(
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `selected` | `T?` | Required | Currently selected value; when `null` or absent from `items`, it converts to `-1` and forwards to the index-based overload, rendering the first item, and the no-match itself does not invoke `onValueChange` |
+| `selected` | `T?` | Required | Currently selected value; when no item in `items` equals it, it converts to `-1` and forwards to the index-based overload, rendering the first item, and the no-match itself does not invoke `onValueChange`. With a nullable value type whose item value is `null`, `selected = null` selects that item |
 | `onValueChange` | `(T) -> Unit` | Required | Invoked with the settled item's `MochiTabItem.value` when a different tab is tapped or settled on after press-and-slide |
 | `items` | `ImmutableList<MochiTabItem<T>>` | Required | Tab definitions; renders nothing if empty |
 | `modifier` | `Modifier` | `Modifier` | Outer container modifier (`mochiNavOccluder()` is applied internally) |

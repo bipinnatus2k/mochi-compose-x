@@ -194,7 +194,7 @@ MochiTabBar(
 
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `selected` | `T?` | 必填 | 当前选中值；`null` 或不在 `items` 里时内部换算为 `-1` 转发给下标版，按第一项渲染，无匹配这件事本身不回调 `onValueChange` |
+| `selected` | `T?` | 必填 | 当前选中值；`items` 里没有值相等的项时内部换算为 `-1` 转发给下标版，按第一项渲染，无匹配这件事本身不回调 `onValueChange`。值域可空且某项 `value` 为 `null` 时，`selected = null` 表示选中的正是那一项 |
 | `onValueChange` | `(T) -> Unit` | 必填 | 点击其他标签或按住滑选松手落定在其他标签时回调对应项的 `MochiTabItem.value` |
 | `items` | `ImmutableList<MochiTabItem<T>>` | 必填 | 标签项集合；为空时不渲染任何内容 |
 | `modifier` | `Modifier` | `Modifier` | 外层容器修饰符（内部已附加 `mochiNavOccluder()`） |

@@ -98,8 +98,9 @@ import ui.feice.mochi.utils.smoothstep
  * 底部标签栏（值模型版）：内部把 [selected] 换算成下标转发给下标版，选中时回调对应项的 [MochiTabItem.value]，
  * 不用调用方自己维护下标与项的对应。渲染与动画与下标版完全一致（见下标版说明），本函数不重复实现。
  *
- * @param selected 当前值；null 或不在 [items] 里时没有匹配项（内部换算成 -1 转发给下标版，
- *   下标版会把它夹紧到第一项，渲染与手势回调与下标版一致；仅「无匹配」这件事本身不会回调 [onValueChange]）
+ * @param selected 当前值；不在 [items] 里时没有匹配项（内部换算成 -1 转发给下标版，
+ *   下标版会把它夹紧到第一项，渲染与手势回调与下标版一致；仅「无匹配」这件事本身不会回调 [onValueChange]）。
+ *   值域可空且某项的 value 为 null 时，`selected = null` 会选中该项
  * @param onValueChange 选中一项时回调它的 [MochiTabItem.value]
  * @param onReselect 点已经选中的那个标签时调用，参数是下标（口径与下标版一致）；null = 忽略
  */
@@ -120,11 +121,15 @@ public fun <T> MochiTabBar(
     material: MochiGlass? = MochiTheme.materials.bar,
     backdrop: MochiBackdrop? = LocalMochiBackdrop.current,
 ) {
-    val selectedIndex = if (selected == null) -1 else items.indexOfFirst { it.value == selected }
+    @Suppress("UNCHECKED_CAST")
+    val selectedIndex = items.indexOfFirst { it.value == selected as T }
+
+    @Suppress("UNCHECKED_CAST")
+    val onSelect: (Int) -> Unit = { index -> items.getOrNull(index)?.let { onValueChange(it.value as T) } }
     @Suppress("DEPRECATION")
     MochiTabBar(
         selectedIndex = selectedIndex,
-        onSelect = { index -> items.getOrNull(index)?.value?.let { onValueChange(it) } },
+        onSelect = onSelect,
         items = items.toIndexItems(),
         modifier = modifier,
         enabled = enabled,

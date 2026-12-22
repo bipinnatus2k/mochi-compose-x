@@ -101,7 +101,7 @@ MochiSegmentedControl(
 )
 ```
 
-- `state.selected` 是当前选中的业务值，`null` 表示没选中任何一项。不在 `items` 里（`null` 或没有值相等的项）时不选中任何一段，和数据驱动版语义一致，不会夹紧到第一项。
+- `state.selected` 是当前选中的业务值；没有值相等的项时表示什么都没选中（选中块隐藏，不会夹紧到第一项）。值域本身可空且某一项的 `value` 为 `null` 时，`state.selected = null` 就表示选中的正是那一项。
 - `rememberMochiSegmentedState(initial)` 默认用 `MochiSegmentedState.autoSaver()` 保存（旋转屏幕、恢复状态后仍在），要求值类型是 Android Bundle 能保存的类型（String、Int、Long、Boolean、Float 等基本类型及其可保存集合，或 Parcelable 类型）；恢复按值相等匹配，不是按下标，重排 `items` 后仍选中原来的那一项。
 - 自定义类型（比如枚举）用 `MochiSegmentedState.saver(save, restore)` 工厂提供存取转换（比如枚举转成 `name`），把得到的 Saver 传给 `rememberSaveable(saver = ...)` 创建状态。
 
@@ -111,7 +111,7 @@ MochiSegmentedControl(
 
 | 参数 | 类型 | 默认值 | 说明 |
 |---|---|---|---|
-| `selected` | `T?` | 必填 | 当前选中值；`null` 或不在 `items` 中时不选中任何一段（选中块隐藏，不夹紧到第一段） |
+| `selected` | `T?` | 必填 | 当前选中值；`items` 中没有值相等的项时不选中任何一段（选中块隐藏，不夹紧到第一段）。值域可空且某项 `value` 为 `null` 时，`selected = null` 表示选中的正是那一项 |
 | `onValueChange` | `(T) -> Unit` | 必填 | 选中项变更回调，参数为新选中项的业务值；点击已选中项不重复触发 |
 | `items` | `ImmutableList<MochiSegmentedItem<T>>` | 必填 | 各段项列表（值与文案见下方 `MochiSegmentedItem`） |
 | `modifier` | `Modifier` | `Modifier` | 修饰符 |
@@ -149,7 +149,7 @@ MochiSegmentedControl(
 | `behavior` | `MochiSegmentedBehavior` | `MochiSegmentedDefaults.behavior()` | 高度、文字左右内边距、果冻拉伸、拖尾系数、按压放大与触感反馈配置 |
 | `overflow` | `TextOverflow` | `TextOverflow.Ellipsis` | 每项文字溢出时的处理（固定宽度下文字放不下时省略） |
 
-`MochiSegmentedState(initial)` 的 `selected` 是当前选中的业务值（`null` 表示没选中任何一项）。`rememberMochiSegmentedState(initial = null)` 默认用 `MochiSegmentedState.autoSaver()` 跨重建保存，要求值类型是 Android Bundle 能保存的类型，恢复按值相等匹配而不是按下标；自定义类型用 `MochiSegmentedState.saver(save, restore)` 工厂自配 Saver 后传给 `rememberSaveable(saver = ...)`。
+`MochiSegmentedState(initial)` 的 `selected` 是当前选中的业务值；没有值相等的项时表示什么都没选中。`rememberMochiSegmentedState(initial = null)` 默认用 `MochiSegmentedState.autoSaver()` 跨重建保存，要求值类型是 Android Bundle 能保存的类型，恢复按值相等匹配而不是按下标；自定义类型用 `MochiSegmentedState.saver(save, restore)` 工厂自配 Saver 后传给 `rememberSaveable(saver = ...)`。
 
 ### MochiSegmentedItem
 

@@ -107,7 +107,8 @@ public class MochiSegmentedItem<T>(
  *
  * 宽度：给了固定宽度（比如 fillMaxWidth）就等分；否则按最长的那段文字定每段宽度。
  *
- * [selected] 不在 [items] 中（null 或没有值相等的项）时不选中任何一项（选中块隐藏），不会夹紧到第一项。
+ * [selected] 不在 [items] 中（没有值相等的项）时不选中任何一项（选中块隐藏），不会夹紧到第一项。
+ * 值域本身可空时（`T` 为可空类型且某项的 `value` 为 null），`selected = null` 会选中该项 — 这与「没有匹配项」是两个不同状态，分别由「无 null 项且没有匹配值」与「有 null 项」表达。
  * [MochiSegmentedItem.enabled] 为 false 的项点不到；按住滑动选中块经过它时会跳过，松手停在它上面时落到最近的可用项。
  * 点已选中项（手势或无障碍）不会重复触发 [onValueChange]。整组可以用 [enabled] 一起禁用。
  *
@@ -124,7 +125,8 @@ public fun <T> MochiSegmentedControl(
     behavior: MochiSegmentedBehavior = MochiSegmentedDefaults.behavior(),
     overflow: TextOverflow = TextOverflow.Ellipsis,
 ) {
-    val selectedIndex = if (selected == null) -1 else items.indexOfFirst { it.value == selected }
+    @Suppress("UNCHECKED_CAST")
+    val selectedIndex = items.indexOfFirst { it.value == selected as T }
     MochiSegmentedControlImpl(
         selectedIndex = selectedIndex,
         onSelect = { index -> items.getOrNull(index)?.let { onValueChange(it.value) } },

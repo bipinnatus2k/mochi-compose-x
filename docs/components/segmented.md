@@ -101,7 +101,7 @@ MochiSegmentedControl(
 )
 ```
 
-- `state.selected` is the current business value; `null` means nothing is selected. A value absent from `items` (`null` or no equal item) selects no segment, matching the data-driven overload — it never clamps to the first item.
+- `state.selected` is the current business value; when no item equals it, nothing is selected (the thumb hides instead of clamping to the first item). With a nullable value type whose null-valued item exists, `state.selected = null` selects that item.
 - `rememberMochiSegmentedState(initial)` saves by default with `MochiSegmentedState.autoSaver()` (surviving rotation and state restoration), which requires the value type to be an Android Bundle-savable type (String, Int, Long, Boolean, Float and savable collections, or Parcelable). Restoration matches by value equality, not by index, so reordering `items` keeps the same item selected.
 - For custom types (such as enums), build a saver with the `MochiSegmentedState.saver(save, restore)` factory (for example converting an enum to its `name`) and create the state via `rememberSaveable(saver = ...)`.
 
@@ -111,7 +111,7 @@ MochiSegmentedControl(
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `selected` | `T?` | Required | Currently selected value; when `null` or not present in `items`, no segment is selected (the thumb hides instead of clamping to the first segment) |
+| `selected` | `T?` | Required | Currently selected value; no segment is selected (the thumb hides instead of clamping to the first segment) when no item equals it. With a nullable value type whose item value is `null`, `selected = null` selects that item |
 | `onValueChange` | `(T) -> Unit` | Required | Callback invoked with the newly selected item's value; tapping the already-selected segment does not re-fire it |
 | `items` | `ImmutableList<MochiSegmentedItem<T>>` | Required | Segment items (value and label; see `MochiSegmentedItem` below) |
 | `modifier` | `Modifier` | `Modifier` | Modifier applied to the control |
@@ -149,7 +149,7 @@ The state-based convenience overload lives in `MochiSelectionState.kt`, in the s
 | `behavior` | `MochiSegmentedBehavior` | `MochiSegmentedDefaults.behavior()` | Height, segment padding, jelly stretch, trailing lag, press scale, and haptic profile |
 | `overflow` | `TextOverflow` | `TextOverflow.Ellipsis` | How label overflow is handled (ellipsizes at fixed width) |
 
-`MochiSegmentedState(initial)` exposes `selected`, the current business value (`null` means nothing is selected). `rememberMochiSegmentedState(initial = null)` saves across rebuilds by default with `MochiSegmentedState.autoSaver()`, which requires an Android Bundle-savable value type and restores by value equality rather than index; for custom types, build a saver with `MochiSegmentedState.saver(save, restore)` and pass it to `rememberSaveable(saver = ...)`.
+`MochiSegmentedState(initial)` exposes `selected`, the current business value; when no item equals it, nothing is selected. `rememberMochiSegmentedState(initial = null)` saves across rebuilds by default with `MochiSegmentedState.autoSaver()`, which requires an Android Bundle-savable value type and restores by value equality rather than index; for custom types, build a saver with `MochiSegmentedState.saver(save, restore)` and pass it to `rememberSaveable(saver = ...)`.
 
 ### MochiSegmentedItem
 
